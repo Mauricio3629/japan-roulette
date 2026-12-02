@@ -1245,7 +1245,7 @@
                 <div class="origin-banner">
                     <div>
                         <div class="origin-name" id="origin-display-name">Tokyo Station</div>
-                        <div class="origin-coords" id="origin-display-coords">Tokyo • Chiyoda-ku (35.6812, 139.7671)</div>
+                        <div class="origin-coords" id="origin-display-coords">Tokyo • Chiyoda-ku</div>
                         <span class="origin-line-pill" id="origin-display-line">JR Central / Yamanote / Shinkansen</span>
                     </div>
                     <div class="origin-jp-box">
@@ -1373,7 +1373,7 @@
                 <div class="explorer-grid">
                     <div>
                         <label class="field-lbl" for="exp-city-input">City / Ward</label>
-                        <input type="text" class="search-input" id="exp-city-input" value="Hachioji" placeholder="e.g., Hachioji" list="city-datalist" />
+                        <input type="text" class="search-input" id="exp-city-input" value="" placeholder="Type a city or ward (e.g., Shibuya-ku, Kamakura)..." list="city-datalist" />
                         <datalist id="city-datalist"></datalist>
                     </div>
                     <div>
@@ -1397,6 +1397,7 @@
                             <option value="3">3 spots</option>
                             <option value="5" selected>5 spots</option>
                             <option value="8">8 spots</option>
+                            <option value="10">10 spots</option>
                         </select>
                     </div>
                 </div>
@@ -1405,12 +1406,7 @@
                     <span>🗺️ Fetch Live Places from Google Maps</span>
                 </button>
 
-                <div class="chip-row">
-                    <button type="button" class="chip" data-act="prefill-fetch" data-pref="Tokyo" data-city="Hachioji">+ Hachioji Spots</button>
-                    <button type="button" class="chip" data-act="prefill-fetch" data-pref="Tokyo" data-city="Setagaya-ku">+ Setagaya-ku Spots</button>
-                    <button type="button" class="chip" data-act="prefill-fetch" data-pref="Tokyo" data-city="Shibuya-ku">+ Shibuya-ku Spots</button>
-                    <button type="button" class="chip" data-act="prefill-fetch" data-pref="Kanagawa" data-city="Kamakura">+ Kamakura Spots</button>
-                </div>
+                <div class="chip-row hidden" id="recent-wards-chips"></div>
 
                 <div id="fetch-status-banner" class="fetch-status-banner hidden"></div>
             </section>
@@ -1559,6 +1555,79 @@
             var STORAGE_KEY = 'jp_daytrip_roulette_v7_gps_tokyo';
             var GMAPS_KEY_STORAGE = 'jp_roulette_gmaps_api_key_v1';
             var GMAPS_ENABLED_STORAGE = 'jp_roulette_gmaps_enabled_v1';
+            var RECENT_WARDS_STORAGE = 'jp_roulette_recent_wards_v1';
+
+            var CITY_TO_PREFECTURE = {
+                // Tokyo 23 Special Wards
+                'chiyoda': 'Tokyo', 'chiyodaku': 'Tokyo',
+                'chuo': 'Tokyo', 'chuoku': 'Tokyo',
+                'minato': 'Tokyo', 'minatoku': 'Tokyo',
+                'shinjuku': 'Tokyo', 'shinjukuku': 'Tokyo',
+                'bunkyo': 'Tokyo', 'bunkyoku': 'Tokyo',
+                'taito': 'Tokyo', 'taitoku': 'Tokyo', 'asakusa': 'Tokyo', 'ueno': 'Tokyo',
+                'sumida': 'Tokyo', 'sumidaku': 'Tokyo', 'oshiage': 'Tokyo',
+                'koto': 'Tokyo', 'kotoku': 'Tokyo', 'odaiba': 'Tokyo', 'toyosu': 'Tokyo',
+                'shinagawa': 'Tokyo', 'shinagawaku': 'Tokyo',
+                'meguro': 'Tokyo', 'meguroku': 'Tokyo', 'nakameguro': 'Tokyo',
+                'ota': 'Tokyo', 'otaku': 'Tokyo', 'kamata': 'Tokyo',
+                'setagaya': 'Tokyo', 'setagayaku': 'Tokyo', 'shimokitazawa': 'Tokyo', 'sangenjaya': 'Tokyo', 'futakotamagawa': 'Tokyo',
+                'shibuya': 'Tokyo', 'shibuyaku': 'Tokyo', 'harajuku': 'Tokyo', 'ebisu': 'Tokyo', 'daikanyama': 'Tokyo', 'hatsudai': 'Tokyo',
+                'nakano': 'Tokyo', 'nakanoku': 'Tokyo',
+                'suginami': 'Tokyo', 'suginamiku': 'Tokyo', 'koenji': 'Tokyo', 'ogikubo': 'Tokyo', 'asagaya': 'Tokyo',
+                'toshima': 'Tokyo', 'toshimaku': 'Tokyo', 'ikebukuro': 'Tokyo', 'sugamo': 'Tokyo',
+                'kita': 'Tokyo', 'kitaku': 'Tokyo', 'akabane': 'Tokyo',
+                'arakawa': 'Tokyo', 'arakawaku': 'Tokyo', 'nippori': 'Tokyo',
+                'itabashi': 'Tokyo', 'itabashiku': 'Tokyo',
+                'nerima': 'Tokyo', 'nerimaku': 'Tokyo',
+                'adachi': 'Tokyo', 'adachiku': 'Tokyo', 'kitasenju': 'Tokyo',
+                'katsushika': 'Tokyo', 'katsushikaku': 'Tokyo', 'shibamata': 'Tokyo',
+                'edogawa': 'Tokyo', 'edogawaku': 'Tokyo', 'kasai': 'Tokyo',
+                // Tokyo Tama / Western Cities
+                'hachioji': 'Tokyo', 'takao': 'Tokyo', 'mounttakao': 'Tokyo',
+                'tachikawa': 'Tokyo', 'musashino': 'Tokyo', 'kichijoji': 'Tokyo',
+                'mitaka': 'Tokyo', 'chofu': 'Tokyo', 'fuchu': 'Tokyo',
+                'machida': 'Tokyo', 'koganei': 'Tokyo', 'kodaira': 'Tokyo',
+                'hino': 'Tokyo', 'kokubunji': 'Tokyo', 'kunitachi': 'Tokyo',
+                'ome': 'Tokyo', 'okutama': 'Tokyo', 'akishima': 'Tokyo', 'tama': 'Tokyo',
+                // Kanagawa
+                'yokohama': 'Kanagawa', 'minatomirai': 'Kanagawa', 'chinatown': 'Kanagawa',
+                'kawasaki': 'Kanagawa', 'kamakura': 'Kanagawa', 'enoshima': 'Kanagawa',
+                'fujisawa': 'Kanagawa', 'zushi': 'Kanagawa', 'hayama': 'Kanagawa',
+                'yokosuka': 'Kanagawa', 'odawara': 'Kanagawa', 'hakone': 'Kanagawa',
+                'atsugi': 'Kanagawa', 'ebina': 'Kanagawa', 'sagamihara': 'Kanagawa',
+                // Saitama & Chiba
+                'kawagoe': 'Saitama', 'omiya': 'Saitama', 'saitama': 'Saitama', 'chichibu': 'Saitama', 'tokorozawa': 'Saitama',
+                'chiba': 'Chiba', 'narita': 'Chiba', 'urayasu': 'Chiba', 'maihama': 'Chiba', 'funabashi': 'Chiba', 'kashiwa': 'Chiba', 'choshi': 'Chiba', 'kisarazu': 'Chiba',
+                // Kanto North & Chubu
+                'nikko': 'Tochigi', 'utsunomiya': 'Tochigi', 'nasu': 'Tochigi',
+                'kusatsu': 'Gunma', 'takasaki': 'Gunma', 'ikaho': 'Gunma', 'minakami': 'Gunma',
+                'mito': 'Ibaraki', 'tsukuba': 'Ibaraki', 'hitachinaka': 'Ibaraki', 'oarai': 'Ibaraki',
+                'kawaguchiko': 'Yamanashi', 'fujikawaguchiko': 'Yamanashi', 'kofu': 'Yamanashi', 'fujiyoshida': 'Yamanashi',
+                'atami': 'Shizuoka', 'ito': 'Shizuoka', 'shimoda': 'Shizuoka', 'shizuoka': 'Shizuoka', 'hamamatsu': 'Shizuoka', 'gotemba': 'Shizuoka',
+                'matsumoto': 'Nagano', 'nagano': 'Nagano', 'karuizawa': 'Nagano', 'hakuba': 'Nagano', 'suwa': 'Nagano',
+                'kanazawa': 'Ishikawa', 'takayama': 'Gifu', 'shirakawago': 'Gifu', 'nagoya': 'Aichi', 'inuyama': 'Aichi',
+                // Kansai & Rest of Japan
+                'kyoto': 'Kyoto', 'arashiyama': 'Kyoto', 'uji': 'Kyoto', 'amanohashidate': 'Kyoto',
+                'osaka': 'Osaka', 'namba': 'Osaka', 'umeda': 'Osaka', 'sakai': 'Osaka',
+                'kobe': 'Hyogo', 'himeji': 'Hyogo', 'arima': 'Hyogo', 'kinosaki': 'Hyogo',
+                'nara': 'Nara', 'yoshino': 'Nara', 'otsu': 'Shiga', 'hikone': 'Shiga', 'wakayama': 'Wakayama', 'shirahama': 'Wakayama', 'ise': 'Mie',
+                'hiroshima': 'Hiroshima', 'miyajima': 'Hiroshima', 'onomichi': 'Hiroshima', 'kurashiki': 'Okayama', 'okayama': 'Okayama',
+                'matsuyama': 'Ehime', 'takamatsu': 'Kagawa', 'naoshima': 'Kagawa',
+                'fukuoka': 'Fukuoka', 'hakata': 'Fukuoka', 'dazaifu': 'Fukuoka', 'kitakyushu': 'Fukuoka',
+                'beppu': 'Oita', 'yufuin': 'Oita', 'kumamoto': 'Kumamoto', 'aso': 'Kumamoto',
+                'nagasaki': 'Nagasaki', 'kagoshima': 'Kagoshima', 'naha': 'Okinawa', 'ishigaki': 'Okinawa',
+                'sendai': 'Miyagi', 'matsushima': 'Miyagi', 'aomori': 'Aomori', 'hirosaki': 'Aomori',
+                'sapporo': 'Hokkaido', 'otaru': 'Hokkaido', 'hakodate': 'Hokkaido', 'furano': 'Hokkaido', 'biei': 'Hokkaido', 'niseko': 'Hokkaido', 'asahikawa': 'Hokkaido'
+            };
+
+            function lookupPrefectureForCity(cityInput) {
+                var key = norm(cityInput);
+                if (!key) return '';
+                if (CITY_TO_PREFECTURE[key]) return CITY_TO_PREFECTURE[key];
+                var stripped = key.replace(/(ku|shi|machi|cho|son|mura)$/, '');
+                if (stripped && CITY_TO_PREFECTURE[stripped]) return CITY_TO_PREFECTURE[stripped];
+                return '';
+            }
 
             var DEFAULT_ORIGIN = {
                 id: 'tokyo',
@@ -2193,6 +2262,7 @@
                     excludeVisited: true
                 },
                 spots: [],
+                recentWards: [],
                 lastRolledId: null,
                 spinning: false,
                 gmaps: {
@@ -2311,6 +2381,79 @@
                 }
             }
 
+            function loadState() {
+                loadGmapsSettings();
+                try {
+                    var raw = localStorage.getItem(STORAGE_KEY);
+                    if (!raw) {
+                        state.hasInitializedBefore = false;
+                        return;
+                    }
+                    state.hasInitializedBefore = true;
+                    var parsed = JSON.parse(raw);
+                    if (parsed && parsed.origin && typeof parsed.origin.lat === 'number') {
+                        state.origin = parsed.origin;
+                    }
+                    if (parsed && Array.isArray(parsed.customStations)) {
+                        state.customStations = parsed.customStations;
+                    }
+                    if (parsed && parsed.filters) {
+                        state.filters = Object.assign({}, state.filters, parsed.filters);
+                    }
+                    if (parsed && Array.isArray(parsed.spots)) {
+                        state.spots = parsed.spots;
+                    }
+                } catch (err) {
+                    state.hasInitializedBefore = false;
+                }
+            }
+
+            function saveGmapsSettings() {
+                try {
+                    localStorage.setItem(GMAPS_KEY_STORAGE, state.gmaps.apiKey || '');
+                    localStorage.setItem(GMAPS_ENABLED_STORAGE, String(Boolean(state.gmaps.enabled)));
+                } catch (err) {}
+            }
+
+            function getAllStations() {
+                return BUILTIN_STATIONS.concat(state.customStations || []);
+            }
+
+            function findStationById(stationId) {
+                var all = getAllStations();
+                for (var i = 0; i < all.length; i++) {
+                    if (all[i].id === stationId) return all[i];
+                }
+                return null;
+            }
+
+            function renderCustomStationsStrip() {
+                var strip = document.getElementById('custom-stations-strip');
+                var listEl = document.getElementById('custom-stations-list');
+                var countEl = document.getElementById('custom-stations-count');
+                if (!strip || !listEl) return;
+
+                var customs = state.customStations || [];
+                if (customs.length === 0) {
+                    strip.classList.add('hidden');
+                    listEl.innerHTML = '';
+                    return;
+                }
+                strip.classList.remove('hidden');
+                if (countEl) countEl.textContent = String(customs.length);
+                listEl.innerHTML = customs.map(function (st) {
+                    var isAct = state.origin && state.origin.id === st.id;
+                    return '<span class="custom-pill' + (isAct ? ' active' : '') + '" data-act="pick-station" data-station-id="' + st.id + '">' +
+                        '<span>🚉 ' + st.name + '</span>' +
+                        '<span class="custom-del-x" data-act="delete-custom-station" data-station-id="' + st.id + '" title="Remove station">✕</span>' +
+                        '</span>';
+                }).join('');
+            }
+
+            function syncStationChips() {
+                renderCustomStationsStrip();
+            }
+
             function loadGmapsSettings() {
                 try {
                     var k = localStorage.getItem(GMAPS_KEY_STORAGE);
@@ -2321,97 +2464,50 @@
                     state.gmaps.apiKey = DEFAULT_GMAPS_API_KEY.trim();
                     state.gmaps.enabled = true;
                 }
-            }
-
-            function saveGmapsSettings() {
                 try {
-                    if (state.gmaps.apiKey) {
-                        localStorage.setItem(GMAPS_KEY_STORAGE, state.gmaps.apiKey);
-                    } else {
-                        localStorage.removeItem(GMAPS_KEY_STORAGE);
-                    }
-                    localStorage.setItem(GMAPS_ENABLED_STORAGE, state.gmaps.enabled ? 'true' : 'false');
+                    var rw = JSON.parse(localStorage.getItem(RECENT_WARDS_STORAGE) || '[]');
+                    state.recentWards = Array.isArray(rw) ? rw.slice(0, 4) : [];
                 } catch (err) {
-                    // Ignore storage quota errors
+                    state.recentWards = [];
                 }
             }
 
-            function loadState() {
-                loadGmapsSettings();
+            function recordRecentWard(city, prefecture) {
+                var cleanCity = String(city || '').trim();
+                var cleanPref = String(prefecture || '').trim();
+                if (!cleanCity || !cleanPref) return;
+                var filtered = (state.recentWards || []).filter(function (item) {
+                    return !(norm(item.city) === norm(cleanCity) && norm(item.prefecture) === norm(cleanPref));
+                });
+                filtered.unshift({ city: cleanCity, prefecture: cleanPref });
+                state.recentWards = filtered.slice(0, 4);
                 try {
-                    var raw = localStorage.getItem(STORAGE_KEY);
-                    if (raw) {
-                        var parsed = JSON.parse(raw);
-                        state.hasInitializedBefore = true;
-                        if (parsed && Array.isArray(parsed.customStations)) {
-                            state.customStations = parsed.customStations;
-                        }
-                        if (parsed && parsed.origin && typeof parsed.origin.lat === 'number') {
-                            state.origin = parsed.origin;
-                        }
-                        if (parsed && parsed.filters) {
-                            state.filters = Object.assign({}, state.filters, parsed.filters);
-                        }
-                        if (parsed && Array.isArray(parsed.spots)) {
-                            state.spots = parsed.spots;
-                            return;
-                        }
-                    }
-                } catch (err) {
-                    // Fallback to clean empty list
-                }
-                state.spots = [];
-                saveState();
+                    localStorage.setItem(RECENT_WARDS_STORAGE, JSON.stringify(state.recentWards));
+                } catch (err) {}
+                renderRecentWardChips();
             }
 
-            function getAllStations() {
-                return BUILTIN_STATIONS.concat(state.customStations || []);
-            }
-
-            function findStationById(id) {
-                var all = getAllStations();
-                for (var i = 0; i < all.length; i++) {
-                    if (all[i].id === id) return all[i];
-                }
-                return null;
-            }
-
-            function syncStationChips() {
-                renderCustomStationsStrip();
-            }
-
-            function renderCustomStationsStrip() {
-                var strip = document.getElementById('custom-stations-strip');
-                var list = document.getElementById('custom-stations-list');
-                var countEl = document.getElementById('custom-stations-count');
-                if (!strip || !list) return;
-
-                var customs = state.customStations || [];
-                if (countEl) countEl.textContent = String(customs.length);
-                if (customs.length === 0) {
-                    strip.classList.add('hidden');
-                    list.innerHTML = '';
+            function renderRecentWardChips() {
+                var row = document.getElementById('recent-wards-chips');
+                if (!row) return;
+                var list = state.recentWards || [];
+                if (list.length === 0) {
+                    row.classList.add('hidden');
+                    row.innerHTML = '';
                     return;
                 }
-
-                strip.classList.remove('hidden');
-                list.innerHTML = customs.map(function (cs) {
-                    var isAct = !state.origin.isGps && state.origin.id === cs.id;
-                    return '<button type="button" class="custom-pill' + (isAct ? ' active' : '') + '" data-act="pick-station" data-station-id="' + cs.id + '">' +
-                        '<span>🚉 ' + cs.name + '</span>' +
-                        '<span class="custom-del-x" data-act="delete-custom-station" data-station-id="' + cs.id + '" title="Remove custom station">✕</span>' +
-                        '</button>';
+                row.classList.remove('hidden');
+                row.innerHTML = list.map(function (item) {
+                    return '<button type="button" class="chip" data-act="prefill-fetch" data-pref="' + item.prefecture + '" data-city="' + item.city + '">+ ' + item.city + ' Spots</button>';
                 }).join('');
             }
 
             function applyOrigin(newOrigin, persist) {
                 state.origin = Object.assign({ isGps: false, isCustom: false }, newOrigin);
-                var latStr = Number(state.origin.lat).toFixed(4);
-                var lonStr = Number(state.origin.lon).toFixed(4);
 
                 document.getElementById('origin-display-name').textContent = state.origin.name;
                 document.getElementById('origin-display-coords').textContent =
-                    (state.origin.area || 'Custom Coordinates') + ' (' + latStr + ', ' + lonStr + ')';
+                    state.origin.area || (state.origin.isGps ? 'Live GPS Location' : 'Custom Departure');
                 document.getElementById('origin-display-line').textContent =
                     state.origin.line || (state.origin.isGps ? 'Live Device GPS' : 'Custom Departure');
                 document.getElementById('origin-display-jp').textContent =
@@ -2946,13 +3042,31 @@
                     )
                     .then(function (r) { return r.json(); })
                     .then(function (data) {
-                        var places = (data && Array.isArray(data.places)) ? data.places : [];
+                        var places = (data && Array.isArray(data.places)) ? data.places.slice() : [];
+
+                        // Prioritize highest-rated places (4.5 to 5.0 stars first, then descending)
+                        places.sort(function (a, b) {
+                            var rA = (typeof a.rating === 'number') ? a.rating : 0;
+                            var rB = (typeof b.rating === 'number') ? b.rating : 0;
+                            var topA = (rA >= 4.5 && rA <= 5.0) ? 1 : 0;
+                            var topB = (rB >= 4.5 && rB <= 5.0) ? 1 : 0;
+                            if (topA !== topB) return topB - topA;
+                            if (rB !== rA) return rB - rA;
+                            return (b.userRatingCount || 0) - (a.userRatingCount || 0);
+                        });
 
                         places.forEach(function (pl) {
                             var disp = pl.displayName && pl.displayName.text ? pl.displayName.text.trim() : '';
                             if (!disp) return;
                             var loc = pl.location || {};
                             if (typeof loc.latitude !== 'number' || typeof loc.longitude !== 'number') return;
+
+                            // Verify the returned Google place actually belongs to the requested prefecture
+                            var addrNorm = norm(pl.formattedAddress || '');
+                            var prefNorm = norm(prefecture);
+                            if (addrNorm && prefNorm && addrNorm.indexOf(prefNorm) === -1) {
+                                return;
+                            }
 
                             var vibe = inferVibeFromGoogleTypes(pl.types, category);
                             var photoUri = '';
@@ -3002,6 +3116,15 @@
                             }
                         });
 
+                        collected.sort(function (a, b) {
+                            var rA = parseFloat(a.rating) || 0;
+                            var rB = parseFloat(b.rating) || 0;
+                            var topA = (rA >= 4.5 && rA <= 5.0) ? 1 : 0;
+                            var topB = (rB >= 4.5 && rB <= 5.0) ? 1 : 0;
+                            if (topA !== topB) return topB - topA;
+                            return rB - rA;
+                        });
+
                         if (collected.length >= count) {
                             return collected.slice(0, count);
                         }
@@ -3030,10 +3153,11 @@
                 var prefSel = document.getElementById('exp-pref-select');
                 var cityList = document.getElementById('city-datalist');
                 if (prefSel && prefSel.options.length === 0) {
-                    prefSel.innerHTML = PREFECTURES_47.map(function (p) {
-                        return '<option value="' + p.name + '">' + p.name + '</option>';
-                    }).join('');
-                    prefSel.value = 'Tokyo';
+                    prefSel.innerHTML = '<option value="">-- Select Prefecture --</option>' +
+                        PREFECTURES_47.map(function (p) {
+                            return '<option value="' + p.name + '">' + p.name + '</option>';
+                        }).join('');
+                    prefSel.value = '';
                 }
                 if (cityList) {
                     var citiesMap = {};
@@ -3044,6 +3168,7 @@
                         return '<option value="' + c + '"></option>';
                     }).join('');
                 }
+                renderRecentWardChips();
             }
 
             function synthesizeSpotForCity(city, pref, cat, idx) {
@@ -3149,15 +3274,37 @@
             function fetchCitySpots() {
                 if (state.gmaps.fetching) return;
 
-                var city = (document.getElementById('exp-city-input').value || '').trim();
-                var pref = document.getElementById('exp-pref-select').value || 'Tokyo';
+                var cityInput = document.getElementById('exp-city-input');
+                var prefSelect = document.getElementById('exp-pref-select');
+                var city = (cityInput ? cityInput.value : '').trim();
+                var pref = (prefSelect ? prefSelect.value : '').trim();
                 var cat = document.getElementById('exp-cat-select').value || 'All Types';
                 var count = parseInt(document.getElementById('exp-count-select').value, 10) || 5;
 
                 if (!city) {
-                    toast('Enter a city or ward name (e.g. Hachioji).', true);
+                    toast('Enter a city or ward name (e.g., Shibuya-ku, Kamakura).', true);
                     return;
                 }
+
+                var matchedPref = lookupPrefectureForCity(city);
+                if (!pref && matchedPref) {
+                    pref = matchedPref;
+                    if (prefSelect) prefSelect.value = matchedPref;
+                }
+
+                if (!pref) {
+                    toast('Select a Prefecture before fetching spots.', true);
+                    return;
+                }
+
+                if (matchedPref && norm(matchedPref) !== norm(pref)) {
+                    var mismatchMsg = 'Invalid combination: "' + city + '" is in ' + matchedPref + ', not ' + pref + '.';
+                    setFetchStatusBanner('✕ ' + mismatchMsg, 'warn');
+                    toast(mismatchMsg, true);
+                    return;
+                }
+
+                recordRecentWard(city, pref);
 
                 var hasKey = Boolean(state.gmaps.apiKey && state.gmaps.apiKey.length > 10);
                 if (!hasKey || !state.gmaps.enabled) {
@@ -3739,6 +3886,14 @@
                         state.filters.maxFare = parseInt(e.target.value, 10) || 3000;
                         syncFilterUI();
                         saveState();
+                    } else if (id === 'exp-city-input') {
+                        var autoPref = lookupPrefectureForCity(e.target.value);
+                        if (autoPref) {
+                            var expPrefEl = document.getElementById('exp-pref-select');
+                            if (expPrefEl && expPrefEl.value !== autoPref) {
+                                expPrefEl.value = autoPref;
+                            }
+                        }
                     } else if (id === 'list-search-input') {
                         state.listUI.search = e.target.value || '';
                         renderHierarchy();
