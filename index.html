@@ -759,42 +759,67 @@
                 'Onomichi', 'Fukuoka', 'Dazaifu', 'Beppu', 'Yufuin', 'Sapporo', 'Otaru', 'Hakodate', 'Naha'
             ];
 
-            // =========================================================================
-            // 2. STATE MANAGEMENT (Clean 0-spot default + Private Cloud Persistence)
-            // =========================================================================
-            var state = {
-                apiKey: DEFAULT_GMAPS_API_KEY,
-                spots: [],
-                visitedIds: {},
-                favoriteIds: {},
-                listStatusFilter: 'ALL',
-                collapsedPrefs: {},
-                collapsedCities: {},
-                recentWinnerIds: [],
-                currentWinnerId: null,
-                modalSpotId: null,
-                photoSlideIdx: {},
-                loadingPhotosIds: {},
-                spinning: false,
-                customStations: [],
-                activeStationId: 'tokyo-station',
-                gpsOrigin: null,
-                recentWards: []
+            // Representative wards/cities per prefecture for randomized prefecture-wide discovery
+            var PREFECTURE_SUBAREAS = {
+                'Tokyo': ['Shibuya-ku', 'Shinjuku-ku', 'Taito-ku', 'Setagaya-ku', 'Meguro-ku', 'Minato-ku', 'Kichijoji', 'Nakano-ku', 'Suginami-ku', 'Sumida-ku', 'Chiyoda-ku', 'Koto-ku', 'Hachioji', 'Kamakura'],
+                'Kanagawa': ['Yokohama', 'Kamakura', 'Enoshima', 'Hakone', 'Odawara', 'Kawasaki', 'Zushi', 'Yokosuka'],
+                'Chiba': ['Narita', 'Urayasu', 'Kashiwa', 'Funabashi', 'Choshi', 'Sawara', 'Kisarazu'],
+                'Saitama': ['Kawagoe', 'Omiya', 'Chichibu', 'Tokorozawa', 'Urawa'],
+                'Tochigi': ['Nikko', 'Utsunomiya', 'Nasu', 'Ashikaga'],
+                'Gunma': ['Kusatsu', 'Ikaho', 'Takasaki', 'Minakami'],
+                'Ibaraki': ['Mito', 'Tsukuba', 'Hitachinaka', 'Oarai'],
+                'Yamanashi': ['Kawaguchiko', 'Fujiyoshida', 'Kofu', 'Yamanakako'],
+                'Shizuoka': ['Atami', 'Ito', 'Shimoda', 'Gotemba', 'Hamamatsu', 'Shizuoka City'],
+                'Nagano': ['Karuizawa', 'Matsumoto', 'Hakuba', 'Kamikochi', 'Suwa', 'Nagano City'],
+                'Hokkaido': ['Sapporo', 'Otaru', 'Hakodate', 'Furano', 'Biei', 'Asahikawa', 'Noboribetsu'],
+                'Kyoto': ['Arashiyama', 'Gion', 'Fushimi', 'Uji', 'Higashiyama', 'Amanohashidate'],
+                'Osaka': ['Namba', 'Umeda', 'Dotonbori', 'Shinsekai', 'Tennoji', 'Sakai'],
+                'Hyogo': ['Kobe', 'Himeji', 'Arima Onsen', 'Kinosaki Onsen', 'Awaji Island'],
+                'Nara': ['Nara Park', 'Yoshino', 'Ikaruga', 'Asuka'],
+                'Aichi': ['Nagoya', 'Inuyama', 'Tokoname', 'Okazaki'],
+                'Ishikawa': ['Kanazawa', 'Kaga Onsen', 'Noto'],
+                'Gifu': ['Takayama', 'Shirakawa-go', 'Gero Onsen', 'Gifu City'],
+                'Hiroshima': ['Miyajima', 'Hiroshima City', 'Onomichi', 'Kure'],
+                'Okayama': ['Kurashiki', 'Okayama City', 'Naoshima'],
+                'Fukuoka': ['Hakata', 'Tenjin', 'Dazaifu', 'Itoshima', 'Kitakyushu'],
+                'Oita': ['Beppu', 'Yufuin', 'Oita City'],
+                'Okinawa': ['Naha', 'Chatan', 'Onna', 'Ishigaki', 'Miyakojima']
             };
 
-            function resetStateToEmpty() {
-                state.spots = [];
-                state.visitedIds = {};
-                state.favoriteIds = {};
-                state.listStatusFilter = 'ALL';
-                state.collapsedPrefs = {};
-                state.collapsedCities = {};
-                state.recentWinnerIds = [];
-                state.currentWinnerId = null;
-                state.modalSpotId = null;
-                state.customStations = [];
-                state.activeStationId = 'tokyo-station';
-                state.recentWards = [];
+            function getRandomSubareasForPrefecture(prefName, count) {
+                var pool = (PREFECTURE_SUBAREAS[prefName] || []).filter(function (area) {
+                    var det = detectPrefectureFromCity(area);
+                    return !det || det === prefName;
+                });
+                if (pool.length === 0) return [prefName];
+                var shuffled = pool.slice();
+                for (var i = shuffled.length - 1; i > 0; i--) {
+                    var j = Math.floor(Math.random() * (i + 1));
+                    var tmp = shuffled[i];
+                    shuffled[i] = shuffled[j];
+                    shuffled[j] = tmp;
+                }
+                return shuffled.slice(0, Math.min(count, shuffled.length));
+            }
+
+            function extractCityFromPlace(place, fallbackCity, prefName) {
+                var comps = Array.isArray(place.addressComponents) ? place.addressComponents : [];
+                var sublocality = '';
+                var locality = '';
+                comps.forEach(function (c) {
+                    var types = Array.isArray(c.types) ? c.types : [];
+                    if (!locality && (types.indexOf('locality') !== -1 || types.indexOf('administrative_area_level_2') !== -1)) {
+                        locality = c.longText || c.shortText || '';
+                    }
+                    if (!sublocality && (types.indexOf('sublocality_level_1') !== -1 || types.indexOf('ward') !== -1)) {
+                        sublocality = c.longText || c.shortText || '';
+                    }
+                });
+                var chosen = sublocality || locality || fallbackCity || prefName;
+                if (chosen.toLowerCase() === prefName.toLowerCase() && fallbackCity && fallbackCity.toLowerCase() !== prefName.toLowerCase()) {
+                    return fallbackCity;
+                }
+                return chosen;
             }
 
             function getUserProfileDocRef(uid) {
@@ -912,7 +937,7 @@
 
                 if (currentUser.isAnonymous || !currentUser.email) {
                     if (dot) dot.className = 'w-2 h-2 rounded-full bg-amber-400';
-                    if (btnLabel) btnLabel.textContent = 'Login';
+                    if (btnLabel) btnLabel.textContent = 'Save Account';
                     if (emailEl) emailEl.textContent = 'Guest Session (Temporary ID: ' + currentUser.uid + ')';
                     if (syncEl) syncEl.textContent = 'Create an email account to keep your list across devices';
                     if (authForm) authForm.classList.remove('hidden');
@@ -1395,8 +1420,14 @@
                 }
                 if (valBanner) valBanner.classList.add('hidden');
 
-                var searchCity = cityRaw || pref;
-                recordRecentWard(searchCity, pref);
+                var isRandomPrefMode = !cityRaw && !!pref;
+                var targetAreas = isRandomPrefMode
+                    ? getRandomSubareasForPrefecture(pref, Math.min(4, Math.max(3, desiredCount)))
+                    : [cityRaw];
+
+                if (!isRandomPrefMode) {
+                    recordRecentWard(cityRaw, pref);
+                }
 
                 var apiKey = (state.apiKey || DEFAULT_GMAPS_API_KEY || '').trim();
                 if (!apiKey) {
@@ -1407,58 +1438,76 @@
                 }
 
                 btn.disabled = true;
-                btn.innerHTML = '<span>⏳</span><span>Searching 4.5★–5.0★ Places...</span>';
+                btn.innerHTML = isRandomPrefMode
+                    ? '<span>🎲</span><span>Exploring Random Areas in ' + escapeHtml(pref) + '...</span>'
+                    : '<span>⏳</span><span>Searching 4.5★–5.0★ Places...</span>';
                 banner.classList.remove('hidden');
                 banner.className = 'px-3.5 py-2.5 rounded-2xl bg-stone-100 text-zinc-700 text-xs font-semibold';
-                banner.textContent = 'Fetching top-rated spots in ' + searchCity + ', ' + pref + '...';
+                banner.textContent = isRandomPrefMode
+                    ? ('Picking random spots across ' + targetAreas.join(', ') + ' (' + pref + ')...')
+                    : ('Fetching top-rated spots in ' + cityRaw + ', ' + pref + '...');
 
                 try {
-                    var queryStr = mapCategoryToQueryTerms(category) + ' in ' + searchCity + ', ' + pref + ', Japan';
-                    var response = await fetch('https://places.googleapis.com/v1/places:searchText', {
-                        method: 'POST',
-                        headers: {
-                            'Content-Type': 'application/json',
-                            'X-Goog-Api-Key': apiKey,
-                            'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.rating,places.userRatingCount,places.types,places.editorialSummary,places.photos'
-                        },
-                        body: JSON.stringify({
-                            textQuery: queryStr,
-                            languageCode: 'en',
-                            regionCode: 'JP',
-                            maxResultCount: 20
-                        })
-                    });
-
-                    if (!response.ok) {
-                        throw new Error('Places API status ' + response.status);
-                    }
-
-                    var data = await response.json();
-                    var places = Array.isArray(data.places) ? data.places : [];
-
-                    // Filter to places matching the selected prefecture (double-check via addressComponents/formattedAddress)
                     var prefLower = pref.toLowerCase();
-                    var filteredPlaces = places.filter(function (p) {
-                        var addr = (p.formattedAddress || '').toLowerCase();
-                        var comps = Array.isArray(p.addressComponents) ? p.addressComponents : [];
-                        var adminMatch = comps.some(function (c) {
-                            return Array.isArray(c.types) &&
-                                c.types.indexOf('administrative_area_level_1') !== -1 &&
-                                (c.longText || '').toLowerCase().indexOf(prefLower) !== -1;
+                    var areaBuckets = await Promise.all(targetAreas.map(async function (areaName) {
+                        var queryStr = mapCategoryToQueryTerms(category) + ' in ' + areaName + ', ' + pref + ', Japan';
+                        var resp = await fetch('https://places.googleapis.com/v1/places:searchText', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'X-Goog-Api-Key': apiKey,
+                                'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.addressComponents,places.location,places.rating,places.userRatingCount,places.types,places.editorialSummary,places.photos'
+                            },
+                            body: JSON.stringify({
+                                textQuery: queryStr,
+                                languageCode: 'en',
+                                regionCode: 'JP',
+                                maxResultCount: isRandomPrefMode ? 10 : 20
+                            })
                         });
-                        return adminMatch || addr.indexOf(prefLower) !== -1;
-                    });
+                        if (!resp.ok) {
+                            throw new Error('Places API status ' + resp.status);
+                        }
+                        var json = await resp.json();
+                        var rawList = Array.isArray(json.places) ? json.places : [];
+                        var validList = rawList.filter(function (p) {
+                            var addr = (p.formattedAddress || '').toLowerCase();
+                            var comps = Array.isArray(p.addressComponents) ? p.addressComponents : [];
+                            var adminMatch = comps.some(function (c) {
+                                return Array.isArray(c.types) &&
+                                    c.types.indexOf('administrative_area_level_1') !== -1 &&
+                                    (c.longText || '').toLowerCase().indexOf(prefLower) !== -1;
+                            });
+                            return adminMatch || addr.indexOf(prefLower) !== -1;
+                        });
+                        validList.sort(function (a, b) {
+                            var rA = typeof a.rating === 'number' ? a.rating : 0;
+                            var rB = typeof b.rating === 'number' ? b.rating : 0;
+                            var topA = rA >= 4.5 ? 1 : 0;
+                            var topB = rB >= 4.5 ? 1 : 0;
+                            if (topA !== topB) return topB - topA;
+                            if (rB !== rA) return rB - rA;
+                            return (b.userRatingCount || 0) - (a.userRatingCount || 0);
+                        });
+                        return validList.map(function (pl) {
+                            return { place: pl, areaHint: areaName };
+                        });
+                    }));
 
-                    // Prioritize 4.5★ - 5.0★ first, then descending by rating & review count (QoF 6)
-                    filteredPlaces.sort(function (a, b) {
-                        var rA = typeof a.rating === 'number' ? a.rating : 0;
-                        var rB = typeof b.rating === 'number' ? b.rating : 0;
-                        var topA = rA >= 4.5 ? 1 : 0;
-                        var topB = rB >= 4.5 ? 1 : 0;
-                        if (topA !== topB) return topB - topA;
-                        if (rB !== rA) return rB - rA;
-                        return (b.userRatingCount || 0) - (a.userRatingCount || 0);
-                    });
+                    // Interleave across random wards/cities in round-robin order so results are genuinely mixed
+                    var mergedCandidates = [];
+                    if (isRandomPrefMode) {
+                        var maxBucketLen = areaBuckets.reduce(function (m, b) { return Math.max(m, b.length); }, 0);
+                        for (var round = 0; round < maxBucketLen; round++) {
+                            for (var bIdx = 0; bIdx < areaBuckets.length; bIdx++) {
+                                if (areaBuckets[bIdx][round]) {
+                                    mergedCandidates.push(areaBuckets[bIdx][round]);
+                                }
+                            }
+                        }
+                    } else {
+                        mergedCandidates = areaBuckets[0] || [];
+                    }
 
                     var existingKeys = {};
                     state.spots.forEach(function (s) {
@@ -1467,27 +1516,37 @@
                     });
 
                     var added = [];
-                    for (var i = 0; i < filteredPlaces.length && added.length < desiredCount; i++) {
-                        var pl = filteredPlaces[i];
+                    for (var i = 0; i < mergedCandidates.length && added.length < desiredCount; i++) {
+                        var pl = mergedCandidates[i].place;
+                        var areaHint = mergedCandidates[i].areaHint;
                         var name = (pl.displayName && pl.displayName.text) ? pl.displayName.text.trim() : '';
                         if (!name) continue;
                         var dupKey = name.toLowerCase() + '|' + prefLower;
                         if ((pl.id && existingKeys[pl.id]) || existingKeys[dupKey]) continue;
 
-                        var photoUrl = '';
-                        if (Array.isArray(pl.photos) && pl.photos.length > 0 && pl.photos[0].name) {
-                            photoUrl = 'https://places.googleapis.com/v1/' + pl.photos[0].name + '/media?maxWidthPx=800&key=' + encodeURIComponent(apiKey);
+                        var resolvedCity = isRandomPrefMode
+                            ? extractCityFromPlace(pl, areaHint, pref)
+                            : cityRaw;
+
+                        var photoUrls = [];
+                        if (Array.isArray(pl.photos)) {
+                            photoUrls = pl.photos.slice(0, 8).map(function (ph) {
+                                return ph && ph.name
+                                    ? ('https://places.googleapis.com/v1/' + ph.name + '/media?maxWidthPx=900&key=' + encodeURIComponent(apiKey))
+                                    : '';
+                            }).filter(Boolean);
                         }
+                        var photoUrl = photoUrls[0] || '';
 
                         var summary = (pl.editorialSummary && pl.editorialSummary.text)
                             ? pl.editorialSummary.text
-                            : (pl.formattedAddress || (searchCity + ', ' + pref));
+                            : (pl.formattedAddress || (resolvedCity + ', ' + pref));
 
                         var newSpot = {
                             id: 'spot_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
                             placeId: pl.id || '',
                             name: name,
-                            city: searchCity,
+                            city: resolvedCity,
                             prefecture: pref,
                             vibe: inferVibeFromTypes(pl.types, category),
                             rating: typeof pl.rating === 'number' ? Number(pl.rating.toFixed(1)) : null,
@@ -1495,7 +1554,9 @@
                             lat: pl.location ? pl.location.latitude : getPrefectureObj(pref).lat,
                             lng: pl.location ? pl.location.longitude : getPrefectureObj(pref).lng,
                             description: summary,
-                            photoUrl: photoUrl
+                            photoUrl: photoUrl,
+                            photoUrls: photoUrls,
+                            allPhotosFetched: photoUrls.length > 0
                         };
 
                         state.spots.unshift(newSpot);
@@ -1507,18 +1568,22 @@
                     saveState();
                     refreshAllViews();
 
+                    var areaSummaryLabel = isRandomPrefMode
+                        ? ('random areas of ' + pref)
+                        : (cityRaw + ', ' + pref);
+
                     if (added.length === 0) {
                         var exhaustedMsg = 'No more can be found, try using another category';
                         banner.className = 'px-3.5 py-2.5 rounded-2xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold';
                         banner.textContent = exhaustedMsg;
                         toast(exhaustedMsg, 'error');
                     } else if (added.length < desiredCount) {
-                        var partialMsg = 'Added ' + added.length + ' spot' + (added.length === 1 ? '' : 's') + '. No more can be found, try using another category';
+                        var partialMsg = 'Added ' + added.length + ' spot' + (added.length === 1 ? '' : 's') + ' across ' + areaSummaryLabel + '. No more can be found, try using another category';
                         banner.className = 'px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold';
                         banner.textContent = partialMsg;
                         toast(partialMsg, 'success');
                     } else {
-                        var okMsg = 'Added ' + added.length + ' top-rated spot' + (added.length === 1 ? '' : 's') + ' in ' + searchCity + ', ' + pref + '!';
+                        var okMsg = 'Added ' + added.length + ' top-rated spot' + (added.length === 1 ? '' : 's') + ' from ' + areaSummaryLabel + '!';
                         banner.className = 'px-3.5 py-2.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-bold';
                         banner.textContent = okMsg;
                         toast(okMsg, 'success');
