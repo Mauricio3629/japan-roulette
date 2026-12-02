@@ -559,6 +559,50 @@
             var currentUser = null;
             var unsubscribeCloudDoc = null;
             var saveDebounceTimer = null;
+            var LOCAL_CACHE_PREFIX = 'jp_daytrip_user_cache_v1_';
+
+            function saveLocalMirror(uid) {
+                if (!uid) return;
+                try {
+                    localStorage.setItem(LOCAL_CACHE_PREFIX + uid, JSON.stringify({
+                        spots: state.spots || [],
+                        visitedIds: state.visitedIds || {},
+                        favoriteIds: state.favoriteIds || {},
+                        listStatusFilter: state.listStatusFilter || 'ALL',
+                        collapsedPrefs: state.collapsedPrefs || {},
+                        collapsedCities: state.collapsedCities || {},
+                        recentWinnerIds: state.recentWinnerIds || [],
+                        customStations: state.customStations || [],
+                        activeStationId: state.activeStationId || 'tokyo-station',
+                        recentWards: state.recentWards || [],
+                        updatedAt: Date.now()
+                    }));
+                } catch (e) {
+                    console.warn('Local cache write skipped:', e);
+                }
+            }
+
+            function loadLocalMirror(uid) {
+                if (!uid) return false;
+                try {
+                    var raw = localStorage.getItem(LOCAL_CACHE_PREFIX + uid);
+                    if (!raw) return false;
+                    var d = JSON.parse(raw);
+                    state.spots = Array.isArray(d.spots) ? d.spots : [];
+                    state.visitedIds = d.visitedIds && typeof d.visitedIds === 'object' ? d.visitedIds : {};
+                    state.favoriteIds = d.favoriteIds && typeof d.favoriteIds === 'object' ? d.favoriteIds : {};
+                    state.listStatusFilter = typeof d.listStatusFilter === 'string' ? d.listStatusFilter : 'ALL';
+                    state.collapsedPrefs = d.collapsedPrefs && typeof d.collapsedPrefs === 'object' ? d.collapsedPrefs : {};
+                    state.collapsedCities = d.collapsedCities && typeof d.collapsedCities === 'object' ? d.collapsedCities : {};
+                    state.recentWinnerIds = Array.isArray(d.recentWinnerIds) ? d.recentWinnerIds : [];
+                    state.customStations = Array.isArray(d.customStations) ? d.customStations : [];
+                    state.activeStationId = d.activeStationId || 'tokyo-station';
+                    state.recentWards = Array.isArray(d.recentWards) ? d.recentWards.slice(0, 4) : [];
+                    return true;
+                } catch (e) {
+                    return false;
+                }
+            }
 
             // All 47 Japanese Prefectures with approximate center coordinates & region
             var PREFECTURES = [
@@ -757,28 +801,36 @@
                 return doc(db, 'artifacts', appId, 'users', uid, 'profile', 'travelData');
             }
 
+            function writeStateToCloudNow() {
+                if (!currentUser) return Promise.resolve();
+                saveLocalMirror(currentUser.uid);
+                if (!db) return Promise.resolve();
+                var payload = {
+                    spotsJson: JSON.stringify(state.spots || []),
+                    visitedIds: state.visitedIds || {},
+                    favoriteIds: state.favoriteIds || {},
+                    listStatusFilter: state.listStatusFilter || 'ALL',
+                    collapsedPrefs: state.collapsedPrefs || {},
+                    collapsedCities: state.collapsedCities || {},
+                    recentWinnerIds: state.recentWinnerIds || [],
+                    customStationsJson: JSON.stringify(state.customStations || []),
+                    activeStationId: state.activeStationId || 'tokyo-station',
+                    recentWardsJson: JSON.stringify(state.recentWards || []),
+                    updatedAt: Date.now()
+                };
+                return setDoc(getUserProfileDocRef(currentUser.uid), payload, { merge: true }).catch(function (err) {
+                    console.error('Cloud save failed:', err);
+                    toast('Cloud save blocked (' + (err.code || 'check Firestore Rules') + '). Saved locally.', 'error');
+                });
+            }
+
             function saveState() {
-                if (!db || !currentUser) return;
+                if (!currentUser) return;
+                saveLocalMirror(currentUser.uid);
                 clearTimeout(saveDebounceTimer);
                 saveDebounceTimer = setTimeout(function () {
-                    if (!currentUser) return;
-                    var payload = {
-                        spotsJson: JSON.stringify(state.spots || []),
-                        visitedIds: state.visitedIds || {},
-                        favoriteIds: state.favoriteIds || {},
-                        listStatusFilter: state.listStatusFilter || 'ALL',
-                        collapsedPrefs: state.collapsedPrefs || {},
-                        collapsedCities: state.collapsedCities || {},
-                        recentWinnerIds: state.recentWinnerIds || [],
-                        customStationsJson: JSON.stringify(state.customStations || []),
-                        activeStationId: state.activeStationId || 'tokyo-station',
-                        recentWardsJson: JSON.stringify(state.recentWards || []),
-                        updatedAt: Date.now()
-                    };
-                    setDoc(getUserProfileDocRef(currentUser.uid), payload, { merge: true }).catch(function (err) {
-                        console.error('Cloud save failed:', err);
-                    });
-                }, 250);
+                    writeStateToCloudNow();
+                }, 120);
             }
 
             function subscribeToUserCloudData(user) {
@@ -786,7 +838,15 @@
                     unsubscribeCloudDoc();
                     unsubscribeCloudDoc = null;
                 }
-                if (!db || !user) return;
+                if (!user) return;
+
+                // Hydrate immediately from local mirror for this user while Firestore connects
+                if (loadLocalMirror(user.uid)) {
+                    renderOriginHeader();
+                    refreshAllViews();
+                }
+
+                if (!db) return;
 
                 unsubscribeCloudDoc = onSnapshot(
                     getUserProfileDocRef(user.uid),
@@ -815,6 +875,10 @@
                             state.collapsedCities = d.collapsedCities && typeof d.collapsedCities === 'object' ? d.collapsedCities : {};
                             state.recentWinnerIds = Array.isArray(d.recentWinnerIds) ? d.recentWinnerIds : [];
                             state.activeStationId = d.activeStationId || 'tokyo-station';
+                            saveLocalMirror(user.uid);
+                        } else if (state.spots.length > 0 || state.customStations.length > 0) {
+                            // Push existing local data up to Firestore if cloud doc doesn't exist yet
+                            writeStateToCloudNow();
                         } else {
                             resetStateToEmpty();
                         }
@@ -823,6 +887,7 @@
                     },
                     function (err) {
                         console.error('Cloud sync listener error:', err);
+                        toast('Cloud sync warning (' + (err.code || 'check Firestore Rules') + ')', 'error');
                     }
                 );
             }
@@ -2106,7 +2171,7 @@
 
                         actionPromise.then(function (cred) {
                             currentUser = cred.user;
-                            saveState();
+                            writeStateToCloudNow();
                             updateAccountUI();
                             refreshAllViews();
                             document.getElementById('account-modal').classList.add('hidden');
@@ -2576,35 +2641,36 @@
 
             async function initApp() {
                 populateExplorerInputs();
+                bindEvents();
 
                 // Guarantee City & Prefecture inputs start blank on every fresh app open
                 var cityInp = document.getElementById('fetch-city-input');
                 var prefSel = document.getElementById('fetch-prefecture-select');
                 if (cityInp) cityInp.value = '';
                 if (prefSel) prefSel.value = '';
-
-                bindEvents();
-                renderOriginHeader();
-                refreshAllViews();
-
-                // Authenticate first before any cloud query
+                // Authenticate first before any cloud query without overwriting an existing email login
                 if (auth) {
-                    try {
-                        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
-                            await signInWithCustomToken(auth, __initial_auth_token);
-                        } else if (!auth.currentUser) {
-                            await signInAnonymously(auth);
+                    var initialAuthHandled = false;
+                    onAuthStateChanged(auth, async function (user) {
+                        if (!user && !initialAuthHandled) {
+                            initialAuthHandled = true;
+                            try {
+                                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                                    await signInWithCustomToken(auth, __initial_auth_token);
+                                } else {
+                                    await signInAnonymously(auth);
+                                }
+                            } catch (err) {
+                                console.warn('Initial auth fallback:', err);
+                                try {
+                                    await signInAnonymously(auth);
+                                } catch (anonErr) {
+                                    console.error('Anonymous sign-in failed:', anonErr);
+                                }
+                            }
+                            return;
                         }
-                    } catch (err) {
-                        console.warn('Initial auth fallback:', err);
-                        try {
-                            await signInAnonymously(auth);
-                        } catch (anonErr) {
-                            console.error('Anonymous sign-in failed:', anonErr);
-                        }
-                    }
-
-                    onAuthStateChanged(auth, function (user) {
+                        initialAuthHandled = true;
                         currentUser = user;
                         updateAccountUI();
                         refreshAllViews();
