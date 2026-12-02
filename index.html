@@ -53,31 +53,33 @@
 
     <!-- Top Navigation Bar -->
     <header class="sticky top-0 z-30 bg-[#F7F5F0]/90 backdrop-blur-md border-b border-stone-200/80">
-        <div class="max-w-3xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2.5">
-                <div class="w-10 h-10 rounded-2xl bg-[#FF4D5E] text-white flex items-center justify-center shadow-sm shadow-rose-500/20 font-extrabold text-lg">
-                    旅
-                </div>
-                <div>
-                    <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-zinc-900 leading-tight">
-                        Japan Day-Trip Roulette
-                    </h1>
-                    <p class="text-[11px] text-zinc-500 font-medium">
-                        <span id="header-spot-count">0 saved spots</span> · Zero-Repeat Picker
-                    </p>
+        <div class="max-w-3xl mx-auto px-3 sm:px-4 py-2.5 sm:py-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+            <div class="flex items-center justify-between gap-2.5">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 sm:w-10 sm:h-10 rounded-2xl bg-[#FF4D5E] text-white flex items-center justify-center shadow-sm shadow-rose-500/20 font-extrabold text-base sm:text-lg shrink-0">
+                        旅
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-sm sm:text-lg font-extrabold tracking-tight text-zinc-900 leading-tight truncate">
+                            Japan Day-Trip Roulette
+                        </h1>
+                        <p class="text-[11px] text-zinc-500 font-medium truncate">
+                            <span id="header-spot-count">0 saved spots</span> · Zero-Repeat Picker
+                        </p>
+                    </div>
                 </div>
             </div>
 
-            <!-- Main Mode Tabs -->
-            <nav class="flex items-center bg-stone-200/75 p-1 rounded-2xl">
-                <button type="button" id="tab-roulette" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-zinc-900 shadow-sm">
-                    🎰 Roulette
+            <!-- Main Mode Tabs (Clean 3-column mobile layout, single-line labels) -->
+            <nav class="grid grid-cols-3 sm:flex items-center bg-stone-200/75 p-1 rounded-2xl w-full sm:w-auto gap-1">
+                <button type="button" id="tab-roulette" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-zinc-900 shadow-sm whitespace-nowrap flex items-center justify-center gap-1">
+                    <span>🎰</span><span>Roulette</span>
                 </button>
-                <button type="button" id="tab-list" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-zinc-600 hover:text-zinc-900">
-                    📋 My List (<span id="tab-list-count">0</span>)
+                <button type="button" id="tab-list" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-zinc-600 hover:text-zinc-900 whitespace-nowrap flex items-center justify-center gap-1">
+                    <span>📋</span><span>My List (<span id="tab-list-count">0</span>)</span>
                 </button>
-                <button type="button" id="tab-prefectures" class="px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-zinc-600 hover:text-zinc-900">
-                    🗾 Prefectures
+                <button type="button" id="tab-prefectures" class="px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-zinc-600 hover:text-zinc-900 whitespace-nowrap flex items-center justify-center gap-1">
+                    <span>🗾</span><span>Prefectures</span>
                 </button>
             </nav>
         </div>
@@ -147,12 +149,19 @@
 
             <!-- Roulette Filters Bar -->
             <div class="bg-white rounded-3xl p-4 sm:p-5 border border-stone-200/80 shadow-sm space-y-3">
-                <div class="flex items-center justify-between">
+                <div class="flex items-center justify-between gap-2">
                     <span class="text-xs font-bold uppercase tracking-wider text-zinc-500">Filter Pool (<span id="pool-count-badge">0</span> eligible spots)</span>
-                    <button type="button" id="btn-reset-filters" class="text-xs font-bold text-rose-500 hover:underline">Reset Filters</button>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="btn-toggle-more-filters" aria-expanded="false" class="text-xs font-bold text-zinc-700 hover:text-zinc-900 bg-stone-100 hover:bg-stone-200 px-2.5 py-1 rounded-xl transition flex items-center gap-1">
+                            <span>⚙️ Cost & Distance</span>
+                            <span id="more-filters-chevron" class="text-[10px] transition-transform">▼</span>
+                        </button>
+                        <button type="button" id="btn-reset-filters" class="text-xs font-bold text-rose-500 hover:underline">Reset</button>
+                    </div>
                 </div>
 
-                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <!-- Always-visible primary filters -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
                         <label for="sel-prefecture" class="block text-[11px] font-bold text-zinc-500 mb-1">Prefecture</label>
                         <select id="sel-prefecture" class="w-full px-3 py-2.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
@@ -173,20 +182,37 @@
                             <option value="Scenic & Views">🗼 Scenic & Views</option>
                         </select>
                     </div>
+                </div>
 
-                    <div>
-                        <label for="sel-distance" class="block text-[11px] font-bold text-zinc-500 mb-1">Max Travel Time</label>
-                        <select id="sel-distance" class="w-full px-3 py-2.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
-                            <option value="ALL">Any Distance</option>
-                            <option value="20">≤ 20 min away</option>
-                            <option value="40">≤ 40 min away</option>
-                            <option value="60">≤ 60 min away</option>
-                            <option value="90">≤ 90 min away</option>
-                        </select>
+                <!-- Collapsible Cost & Distance Filters (Hidden by default & auto-collapses when result loads) -->
+                <div id="more-filters-drawer" class="hidden pt-2 border-t border-stone-100 space-y-2.5">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label for="sel-distance" class="block text-[11px] font-bold text-zinc-500 mb-1">Max Travel Time / Distance</label>
+                            <select id="sel-distance" class="w-full px-3 py-2.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                                <option value="ALL">Any Distance</option>
+                                <option value="15">≤ 15 min (~5 km)</option>
+                                <option value="25">≤ 25 min (~10 km)</option>
+                                <option value="40">≤ 40 min (~18 km)</option>
+                                <option value="60">≤ 60 min (~30 km)</option>
+                                <option value="90">≤ 90 min (~45 km)</option>
+                                <option value="150">≤ 2.5 hrs (Day Trip)</option>
+                            </select>
+                        </div>
+
+                        <div>
+                            <label for="sel-cost" class="block text-[11px] font-bold text-zinc-500 mb-1">Transit Fare Budget</label>
+                            <select id="sel-cost" class="w-full px-3 py-2.5 rounded-2xl bg-stone-50 border border-stone-200 text-xs sm:text-sm font-semibold text-zinc-800 focus:outline-none focus:ring-2 focus:ring-rose-400">
+                                <option value="ALL">Any Transit Fare</option>
+                                <option value="LOW">Low Fare (Under ¥400)</option>
+                                <option value="MODERATE">Moderate Fare (¥400 – ¥1,000)</option>
+                                <option value="HIGH">High Fare (¥1,000+)</option>
+                            </select>
+                        </div>
                     </div>
                 </div>
 
-                <label class="inline-flex items-center gap-2 pt-1 cursor-pointer select-none">
+                <label class="inline-flex items-center gap-2 pt-0.5 cursor-pointer select-none">
                     <input id="chk-hide-visited" type="checkbox" checked class="w-4 h-4 rounded accent-rose-500">
                     <span class="text-xs font-semibold text-zinc-700">Exclude spots already marked as Visited</span>
                 </label>
@@ -1357,54 +1383,88 @@
 
                 state.gmaps.fetching = true;
                 var btn = document.getElementById('btn-fetch-city');
-                btn.disabled = true;
-                btn.innerHTML = '<span>⏳ Searching Top-Rated Google Spots...</span>';
-                setFetchStatusBanner('Searching Google Maps (4.5★–5.0★ priority) for "' + cat + '" in ' + city + ', ' + pref + '...', '');
+                var btnLabel = document.getElementById('btn-fetch-label');
+                if (btn) btn.disabled = true;
+                if (btnLabel) btnLabel.textContent = 'Fetching from Google Maps...';
+                setFetchStatusBanner('Searching top-rated spots (4.5★–5.0★) in ' + city + ', ' + pref + '...', '');
 
                 fetchLiveGooglePlacesSpots(city, pref, cat, count)
-                    .then(function (liveResults) {
-                        state.gmaps.fetching = false;
-                        btn.disabled = false;
-                        btn.innerHTML = '<span>🗺️</span><span id="btn-fetch-label">Fetch Top-Rated Spots</span>';
-
-                        var uniqueLive = (liveResults || []).filter(function (item) {
-                            return !isDuplicateSpot(item, state.spots);
-                        }).slice(0, count);
-
-                        if (uniqueLive.length === 0) {
-                            var exhaustedMsg = 'No more can be found, try using another category.';
-                            setFetchStatusBanner(exhaustedMsg, 'warn');
-                            toast(exhaustedMsg, true);
-                            return;
+                    .then(function (liveSpots) {
+                        var toAdd = liveSpots.slice(0, count);
+                        var added = 0;
+                        for (var i = toAdd.length - 1; i >= 0; i--) {
+                            if (!isDuplicateSpot(toAdd[i], state.spots)) {
+                                state.spots.unshift(toAdd[i]);
+                                added++;
+                            }
                         }
 
-                        for (var i = uniqueLive.length - 1; i >= 0; i--) {
-                            state.spots.unshift(uniqueLive[i]);
-                        }
                         saveState();
                         refreshAllViews();
 
-                        if (uniqueLive.length < count) {
-                            var partialMsg = '✓ Added ' + uniqueLive.length + ' spots in ' + city + '. No more can be found, try using another category.';
+                        if (added === 0) {
+                            var noMoreMsg = 'No more can be found, try using another category.';
+                            setFetchStatusBanner(noMoreMsg, 'warn');
+                            toast(noMoreMsg, true);
+                        } else if (added < count) {
+                            var partialMsg = '✓ Added ' + added + ' spots from Google Maps. No more can be found, try using another category.';
                             setFetchStatusBanner(partialMsg, 'ok');
-                            toast('Added ' + uniqueLive.length + ' spots. No more can be found, try using another category.');
+                            toast('Added ' + added + ' spots in ' + city + '!');
                         } else {
-                            setFetchStatusBanner('✓ Added ' + uniqueLive.length + ' top-rated spots in ' + city + ', ' + pref + '!', 'ok');
-                            toast('Added ' + uniqueLive.length + ' spots in ' + city + '!');
+                            var okMsg = '✓ Added ' + added + ' top-rated spots in ' + city + ', ' + pref + ' from Google Maps!';
+                            setFetchStatusBanner(okMsg, 'ok');
+                            toast('Added ' + added + ' spots in ' + city + '!');
                         }
                     })
                     .catch(function (err) {
+                        var errMsg = (err && err.message) ? err.message : 'Network or API key error';
+                        runCuratedOfflineFetch(city, pref, cat, count, 'Google Maps fallback (' + errMsg + ')');
+                    })
+                    .finally(function () {
                         state.gmaps.fetching = false;
-                        btn.disabled = false;
-                        btn.innerHTML = '<span>🗺️</span><span id="btn-fetch-label">Fetch Top-Rated Spots</span>';
-                        runCuratedOfflineFetch(city, pref, cat, count, 'Google API fallback (' + (err && err.message ? err.message : 'network') + ')');
+                        if (btn) btn.disabled = false;
+                        if (btnLabel) btnLabel.textContent = 'Fetch Top-Rated Spots';
                     });
+            }
+
+            function inferCostTier(spot) {
+                var origin = getActiveOrigin();
+                var km = (spot && typeof spot.lat === 'number' && typeof spot.lng === 'number')
+                    ? haversineKm(origin.lat, origin.lng, spot.lat, spot.lng)
+                    : 10;
+                if (km <= 12) return 'LOW';
+                if (km <= 35) return 'MODERATE';
+                return 'HIGH';
+            }
+
+            function formatCostLabel(tier) {
+                if (tier === 'LOW') return 'Transit: Under ¥400';
+                if (tier === 'MODERATE') return 'Transit: ¥400 – ¥1,000';
+                if (tier === 'HIGH') return 'Transit: ¥1,000+';
+                return 'Transit: Under ¥400';
+            }
+
+            function setMoreFiltersOpen(isOpen) {
+                var drawer = document.getElementById('more-filters-drawer');
+                var btn = document.getElementById('btn-toggle-more-filters');
+                var chev = document.getElementById('more-filters-chevron');
+                if (!drawer || !btn) return;
+                if (isOpen) {
+                    drawer.classList.remove('hidden');
+                    btn.setAttribute('aria-expanded', 'true');
+                    if (chev) chev.style.transform = 'rotate(180deg)';
+                } else {
+                    drawer.classList.add('hidden');
+                    btn.setAttribute('aria-expanded', 'false');
+                    if (chev) chev.style.transform = 'rotate(0deg)';
+                }
             }
 
             function getEligibleSpots() {
                 var prefFilter = document.getElementById('sel-prefecture').value || 'ALL';
                 var vibeFilter = document.getElementById('sel-vibe').value || 'ALL';
                 var maxMinsRaw = document.getElementById('sel-distance').value || 'ALL';
+                var costFilter = (document.getElementById('sel-cost') || {}).value || 'ALL';
                 var hideVisited = document.getElementById('chk-hide-visited').checked;
 
                 return state.spots.filter(function (sp) {
@@ -1414,6 +1474,9 @@
                     if (maxMinsRaw !== 'ALL') {
                         var maxM = parseInt(maxMinsRaw, 10);
                         if (estimateTravelMinutes(sp) > maxM) return false;
+                    }
+                    if (costFilter !== 'ALL') {
+                        if (inferCostTier(sp) !== costFilter) return false;
                     }
                     return true;
                 });
@@ -1540,7 +1603,11 @@
                         stage.classList.remove('spinning-glow');
                         spinBtn.disabled = false;
 
+                        // Auto-collapse Cost & Distance filters when result loads
+                        setMoreFiltersOpen(false);
+
                         var mins = estimateTravelMinutes(winner);
+                        var costTag = formatCostLabel(inferCostTier(winner));
                         badgeText.textContent = '🎉 Selected Destination';
                         titleEl.textContent = winner.name;
                         subEl.textContent = (winner.city || winner.prefecture) + ', ' + (winner.prefecture || 'Japan');
@@ -1548,6 +1615,7 @@
                         pillsEl.innerHTML =
                             '<span class="px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-bold text-zinc-800">' + escapeHtml(winner.vibe || 'Spot') + '</span>' +
                             '<span class="px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-bold text-rose-600">🚆 ~' + mins + ' min</span>' +
+                            '<span class="px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-bold text-amber-800">' + escapeHtml(costTag) + '</span>' +
                             (typeof winner.rating === 'number' ? '<span class="px-3 py-1 rounded-full bg-white border border-stone-200 text-xs font-bold text-emerald-700">★ ' + winner.rating.toFixed(1) + '</span>' : '');
                         pillsEl.classList.remove('hidden');
                         pillsEl.classList.add('flex');
@@ -1619,8 +1687,8 @@
                 var tList = document.getElementById('tab-list');
                 var tPref = document.getElementById('tab-prefectures');
 
-                var activeCls = 'px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-zinc-900 shadow-sm';
-                var inactiveCls = 'px-3 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-zinc-600 hover:text-zinc-900';
+                var activeCls = 'px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition bg-white text-zinc-900 shadow-sm whitespace-nowrap flex items-center justify-center gap-1';
+                var inactiveCls = 'px-2.5 sm:px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition text-zinc-600 hover:text-zinc-900 whitespace-nowrap flex items-center justify-center gap-1';
 
                 vRoulette.classList.add('hidden');
                 vList.classList.add('hidden');
@@ -1830,6 +1898,12 @@
                     }
 
                     // Roulette controls
+                    if (target.closest('#btn-toggle-more-filters')) {
+                        var drawer = document.getElementById('more-filters-drawer');
+                        var isCurrentlyHidden = drawer && drawer.classList.contains('hidden');
+                        setMoreFiltersOpen(isCurrentlyHidden);
+                        return;
+                    }
                     if (target.closest('#btn-spin') || target.closest('#btn-win-reroll')) {
                         spinRoulette();
                         return;
@@ -1838,6 +1912,8 @@
                         document.getElementById('sel-prefecture').value = 'ALL';
                         document.getElementById('sel-vibe').value = 'ALL';
                         document.getElementById('sel-distance').value = 'ALL';
+                        var selCostEl = document.getElementById('sel-cost');
+                        if (selCostEl) selCostEl.value = 'ALL';
                         document.getElementById('chk-hide-visited').checked = true;
                         updateRoulettePoolBadge();
                         toast('Filters reset.');
@@ -2023,7 +2099,7 @@
                                 bEl.classList.add('hidden');
                             }
                         }
-                    } else if (id === 'sel-prefecture' || id === 'sel-vibe' || id === 'sel-distance' || id === 'chk-hide-visited') {
+                    } else if (id === 'sel-prefecture' || id === 'sel-vibe' || id === 'sel-distance' || id === 'sel-cost' || id === 'chk-hide-visited') {
                         updateRoulettePoolBadge();
                     }
                 });
