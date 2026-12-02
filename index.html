@@ -521,6 +521,7 @@
         import {
             getFirestore,
             doc,
+            getDoc,
             setDoc,
             onSnapshot
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
@@ -559,7 +560,45 @@
             var currentUser = null;
             var unsubscribeCloudDoc = null;
             var saveDebounceTimer = null;
+            var cloudHydrated = false;
             var LOCAL_CACHE_PREFIX = 'jp_daytrip_user_cache_v1_';
+
+            var state = {
+                apiKey: DEFAULT_GMAPS_API_KEY,
+                spots: [],
+                visitedIds: {},
+                favoriteIds: {},
+                listStatusFilter: 'ALL',
+                collapsedPrefs: {},
+                collapsedCities: {},
+                recentWinnerIds: [],
+                currentWinnerId: null,
+                modalSpotId: null,
+                customStations: [],
+                activeStationId: 'tokyo-station',
+                gpsOrigin: null,
+                recentWards: [],
+                photoSlideIdx: {},
+                loadingPhotosIds: {},
+                spinning: false
+            };
+
+            function resetStateToEmpty() {
+                state.spots = [];
+                state.visitedIds = {};
+                state.favoriteIds = {};
+                state.listStatusFilter = 'ALL';
+                state.collapsedPrefs = {};
+                state.collapsedCities = {};
+                state.recentWinnerIds = [];
+                state.currentWinnerId = null;
+                state.modalSpotId = null;
+                state.customStations = [];
+                state.activeStationId = 'tokyo-station';
+                state.recentWards = [];
+                state.photoSlideIdx = {};
+                state.loadingPhotosIds = {};
+            }
 
             function saveLocalMirror(uid) {
                 if (!uid) return;
@@ -826,10 +865,35 @@
                 return doc(db, 'artifacts', appId, 'users', uid, 'profile', 'travelData');
             }
 
+            function applyCloudPayload(d) {
+                try {
+                    state.spots = typeof d.spotsJson === 'string' ? JSON.parse(d.spotsJson) : (Array.isArray(d.spots) ? d.spots : []);
+                } catch (e) {
+                    state.spots = [];
+                }
+                try {
+                    state.customStations = typeof d.customStationsJson === 'string' ? JSON.parse(d.customStationsJson) : [];
+                } catch (e) {
+                    state.customStations = [];
+                }
+                try {
+                    state.recentWards = typeof d.recentWardsJson === 'string' ? JSON.parse(d.recentWardsJson).slice(0, 4) : [];
+                } catch (e) {
+                    state.recentWards = [];
+                }
+                state.visitedIds = d.visitedIds && typeof d.visitedIds === 'object' ? d.visitedIds : {};
+                state.favoriteIds = d.favoriteIds && typeof d.favoriteIds === 'object' ? d.favoriteIds : {};
+                state.listStatusFilter = typeof d.listStatusFilter === 'string' ? d.listStatusFilter : 'ALL';
+                state.collapsedPrefs = d.collapsedPrefs && typeof d.collapsedPrefs === 'object' ? d.collapsedPrefs : {};
+                state.collapsedCities = d.collapsedCities && typeof d.collapsedCities === 'object' ? d.collapsedCities : {};
+                state.recentWinnerIds = Array.isArray(d.recentWinnerIds) ? d.recentWinnerIds : [];
+                state.activeStationId = d.activeStationId || 'tokyo-station';
+            }
+
             function writeStateToCloudNow() {
                 if (!currentUser) return Promise.resolve();
                 saveLocalMirror(currentUser.uid);
-                if (!db) return Promise.resolve();
+                if (!db || !cloudHydrated) return Promise.resolve();
                 var payload = {
                     spotsJson: JSON.stringify(state.spots || []),
                     visitedIds: state.visitedIds || {},
@@ -858,11 +922,12 @@
                 }, 120);
             }
 
-            function subscribeToUserCloudData(user) {
+            async function subscribeToUserCloudData(user) {
                 if (unsubscribeCloudDoc) {
                     unsubscribeCloudDoc();
                     unsubscribeCloudDoc = null;
                 }
+                cloudHydrated = false;
                 if (!user) return;
 
                 // Hydrate immediately from local mirror for this user while Firestore connects
@@ -871,48 +936,44 @@
                     refreshAllViews();
                 }
 
-                if (!db) return;
+                if (!db) {
+                    cloudHydrated = true;
+                    return;
+                }
 
-                unsubscribeCloudDoc = onSnapshot(
-                    getUserProfileDocRef(user.uid),
-                    function (snap) {
-                        if (snap.exists()) {
-                            var d = snap.data() || {};
-                            try {
-                                state.spots = typeof d.spotsJson === 'string' ? JSON.parse(d.spotsJson) : (Array.isArray(d.spots) ? d.spots : []);
-                            } catch (e) {
-                                state.spots = [];
-                            }
-                            try {
-                                state.customStations = typeof d.customStationsJson === 'string' ? JSON.parse(d.customStationsJson) : [];
-                            } catch (e) {
-                                state.customStations = [];
-                            }
-                            try {
-                                state.recentWards = typeof d.recentWardsJson === 'string' ? JSON.parse(d.recentWardsJson).slice(0, 4) : [];
-                            } catch (e) {
-                                state.recentWards = [];
-                            }
-                            state.visitedIds = d.visitedIds && typeof d.visitedIds === 'object' ? d.visitedIds : {};
-                            state.favoriteIds = d.favoriteIds && typeof d.favoriteIds === 'object' ? d.favoriteIds : {};
-                            state.listStatusFilter = typeof d.listStatusFilter === 'string' ? d.listStatusFilter : 'ALL';
-                            state.collapsedPrefs = d.collapsedPrefs && typeof d.collapsedPrefs === 'object' ? d.collapsedPrefs : {};
-                            state.collapsedCities = d.collapsedCities && typeof d.collapsedCities === 'object' ? d.collapsedCities : {};
-                            state.recentWinnerIds = Array.isArray(d.recentWinnerIds) ? d.recentWinnerIds : [];
-                            state.activeStationId = d.activeStationId || 'tokyo-station';
-                            saveLocalMirror(user.uid);
-                        } else if (state.spots.length > 0 || state.customStations.length > 0) {
-                            // Push existing local data up to Firestore if cloud doc doesn't exist yet
-                            writeStateToCloudNow();
-                        } else {
-                            resetStateToEmpty();
-                        }
+                var docRef = getUserProfileDocRef(user.uid);
+                try {
+                    var initialSnap = await getDoc(docRef);
+                    if (initialSnap.exists()) {
+                        applyCloudPayload(initialSnap.data() || {});
+                        saveLocalMirror(user.uid);
+                        cloudHydrated = true;
                         renderOriginHeader();
                         refreshAllViews();
+                    } else {
+                        cloudHydrated = true;
+                        if (state.spots.length > 0 || state.customStations.length > 0) {
+                            await writeStateToCloudNow();
+                        }
+                    }
+                } catch (fetchErr) {
+                    console.error('Initial cloud fetch error:', fetchErr);
+                    cloudHydrated = true;
+                    toast('Could not read cloud data (' + (fetchErr.code || 'check Firestore Rules') + ')', 'error');
+                }
+
+                unsubscribeCloudDoc = onSnapshot(
+                    docRef,
+                    function (snap) {
+                        if (snap.exists() && !snap.metadata.hasPendingWrites) {
+                            applyCloudPayload(snap.data() || {});
+                            saveLocalMirror(user.uid);
+                            renderOriginHeader();
+                            refreshAllViews();
+                        }
                     },
                     function (err) {
                         console.error('Cloud sync listener error:', err);
-                        toast('Cloud sync warning (' + (err.code || 'check Firestore Rules') + ')', 'error');
                     }
                 );
             }
@@ -2236,6 +2297,7 @@
 
                         actionPromise.then(function (cred) {
                             currentUser = cred.user;
+                            cloudHydrated = true;
                             writeStateToCloudNow();
                             updateAccountUI();
                             refreshAllViews();
