@@ -520,8 +520,17 @@
             // 1. DEFAULT CONFIG & CLOUD ACCOUNT SETUP
             // =========================================================================
             var DEFAULT_GMAPS_API_KEY = 'AIzaSyB3DfVzGkCpc2-euVtP2h3sA_sUzwXeqho';
+            var DEFAULT_FIREBASE_CONFIG = {
+                apiKey: "AIzaSyDTK1-oUkqCaQysB0-wQFE9yQQTQ8pZ0Hc",
+                authDomain: "mi-first-project-de472.firebaseapp.com",
+                projectId: "mi-first-project-de472",
+                storageBucket: "mi-first-project-de472.firebasestorage.app",
+                messagingSenderId: "661599905551",
+                appId: "1:661599905551:web:33bc9dbec0c9f1a0cc007a",
+                measurementId: "G-61TF2ZKWWY"
+            };
             var appId = typeof __app_id !== 'undefined' ? __app_id : 'japan-daytrip-roulette';
-            var firebaseConfig = null;
+            var firebaseConfig = DEFAULT_FIREBASE_CONFIG;
             try {
                 if (typeof __firebase_config !== 'undefined' && __firebase_config) {
                     firebaseConfig = typeof __firebase_config === 'string'
@@ -529,7 +538,7 @@
                         : __firebase_config;
                 }
             } catch (e) {
-                console.warn('Cloud config unavailable:', e);
+                console.warn('Using default Firebase config:', e);
             }
 
             var fbApp = firebaseConfig ? initializeApp(firebaseConfig) : null;
