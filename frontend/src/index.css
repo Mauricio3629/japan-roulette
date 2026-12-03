@@ -1,0 +1,26 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --animate-pop-in: pop-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) both;
+  @keyframes pop-in {
+    0% { transform: scale(0.95); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+}
+
+body {
+  background-color: #faf8f5;
+  color: #18181b;
+  -webkit-tap-highlight-color: transparent;
+}
+
+::selection {
+  background: var(--color-rose-100);
+  color: var(--color-rose-900);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
