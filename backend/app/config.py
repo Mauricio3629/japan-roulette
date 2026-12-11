@@ -1,10 +1,11 @@
 """Application settings loaded from environment variables (or a local .env file)."""
 
+import json
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, SecretStr, field_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -31,7 +32,9 @@ class Settings(BaseSettings):
     enforce_app_check: bool = False
 
     # --- HTTP ---------------------------------------------------------------
-    allowed_origins: list[str] = Field(default_factory=lambda: ["http://localhost:5173"])
+    # NoDecode: read "a,b" from .env/env vars as plain text and split it below, instead of
+    # pydantic-settings trying (and failing) to parse it as JSON.
+    allowed_origins: Annotated[list[str], NoDecode] = Field(default_factory=lambda: ["http://localhost:5173"])
 
     # --- Abuse protection ---------------------------------------------------
     rate_limit_places_per_minute: int = 10
@@ -42,8 +45,12 @@ class Settings(BaseSettings):
     @field_validator("allowed_origins", mode="before")
     @classmethod
     def _split_origins(cls, v: object) -> object:
-        if isinstance(v, str) and not v.strip().startswith("["):
-            return [o.strip() for o in v.split(",") if o.strip()]
+        """Accepts "https://a.com,https://b.com" or a JSON list '["https://a.com"]'."""
+        if isinstance(v, str):
+            text = v.strip()
+            if text.startswith("["):
+                return json.loads(text)
+            return [o.strip() for o in text.split(",") if o.strip()]
         return v
 
     @property

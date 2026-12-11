@@ -32,7 +32,12 @@ class FakeVerifier:
 @pytest.fixture
 def settings() -> Settings:
     return Settings(
+        _env_file=None,  # never read the developer's real .env in tests
         environment="test",
+        # Pinned explicitly so exported env vars on a dev machine can't change test behaviour.
+        enforce_app_check=False,
+        allow_anonymous_users=True,
+        check_token_revocation=True,
         gmaps_api_key=SecretStr("test-key"),
         allowed_origins=["http://localhost:5173"],
         rate_limit_places_per_minute=5,

@@ -261,5 +261,5 @@ def test_token_revocation_flag_reaches_verifier():
     from app.config import Settings
     from app.security import get_token_verifier
 
-    assert get_token_verifier(Settings(check_token_revocation=False))._check_revoked is False
-    assert get_token_verifier(Settings())._check_revoked is True
+    assert get_token_verifier(Settings(_env_file=None, check_token_revocation=False))._check_revoked is False
+    assert get_token_verifier(Settings(_env_file=None))._check_revoked is True
