@@ -270,3 +270,49 @@ def test_token_revocation_flag_reaches_verifier():
 
     assert get_token_verifier(Settings(_env_file=None, check_token_revocation=False))._check_revoked is False
     assert get_token_verifier(Settings(_env_file=None))._check_revoked is True
+
+
+# --------------------------------------------------------------------------- personal notes
+
+
+def _manual_spot(client, uid: str, anon: bool = False) -> dict:
+    body = {"name": "Senso-ji", "city": "Taito-ku", "prefecture": "Tokyo", "vibe": "Temples & Shrines"}
+    r = client.post("/api/spots", json=body, headers=auth(uid, anon=anon))
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+def test_registered_user_can_add_edit_and_clear_note(client):
+    spot = _manual_spot(client, "alice")
+    assert spot["note"] == ""
+    note = "Go early (7am) before the crowds. Try the ningyo-yaki on Nakamise."
+    r = client.patch(f"/api/spots/{spot['id']}", json={"note": f"  {note}  "}, headers=auth("alice"))
+    assert r.status_code == 200 and r.json()["note"] == note  # trimmed
+    assert client.get("/api/spots", headers=auth("alice")).json()[0]["note"] == note
+    # editing the note leaves favorite/visited alone
+    client.patch(f"/api/spots/{spot['id']}", json={"favorite": True}, headers=auth("alice"))
+    assert client.get("/api/spots", headers=auth("alice")).json()[0]["note"] == note
+    # "" clears it
+    r = client.patch(f"/api/spots/{spot['id']}", json={"note": ""}, headers=auth("alice"))
+    assert r.json()["note"] == ""
+
+
+def test_guests_cannot_write_notes_but_can_still_toggle(client):
+    spot = _manual_spot(client, "guest1", anon=True)
+    r = client.patch(f"/api/spots/{spot['id']}", json={"note": "hello"}, headers=auth("guest1", anon=True))
+    assert r.status_code == 403 and "account" in r.json()["detail"]
+    r = client.patch(f"/api/spots/{spot['id']}", json={"visited": True}, headers=auth("guest1", anon=True))
+    assert r.status_code == 200
+
+
+def test_note_limits_and_isolation(client):
+    spot = _manual_spot(client, "alice")
+    too_long = client.patch(f"/api/spots/{spot['id']}", json={"note": "x" * 1001}, headers=auth("alice"))
+    assert too_long.status_code == 422
+    # Bob can't write a note on Alice's spot
+    assert (
+        client.patch(f"/api/spots/{spot['id']}", json={"note": "hi"}, headers=auth("bob")).status_code == 404
+    )
+    # Google's description is not user-editable any more
+    r = client.patch(f"/api/spots/{spot['id']}", json={"description": "hacked"}, headers=auth("alice"))
+    assert r.status_code == 422

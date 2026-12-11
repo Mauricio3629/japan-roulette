@@ -99,6 +99,7 @@ async def discover_spots(
             "lng": c.lng,
             "description": c.description,
             "photo_names": c.photo_names,
+            "note": "",
             "favorite": False,
             "visited": False,
             "source": "places",
@@ -124,6 +125,9 @@ async def update_spot(spot_id: str, body: SpotUpdate, user: WriteUser, repo: Rep
     changes = body.model_dump(exclude_none=True)
     if not changes:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, "Nothing to update")
+    if "note" in changes and user.is_anonymous:
+        # Guest sessions are throwaway (one device); notes are an account feature.
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Create an account to add personal notes")
     updated = await repo.update_spot(user.uid, spot_id, changes)
     if updated is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Spot not found")

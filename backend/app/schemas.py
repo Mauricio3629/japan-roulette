@@ -14,6 +14,7 @@ PHOTO_NAME_RE = re.compile(r"^places/[A-Za-z0-9_-]{1,300}/photos/[A-Za-z0-9_-]{1
 
 ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)]
+NoteText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 PhotoName = Annotated[str, StringConstraints(pattern=PHOTO_NAME_RE.pattern)]
 
 
@@ -72,7 +73,8 @@ class ManualSpotCreate(SpotBase):
 class SpotUpdate(ApiModel):
     favorite: bool | None = None
     visited: bool | None = None
-    description: LongText | None = None
+    # Personal note (registered users only). "" clears it. Google's description is never editable.
+    note: NoteText | None = None
 
 
 class Spot(SpotBase):
@@ -83,6 +85,7 @@ class Spot(SpotBase):
     rating: float | None = Field(default=None, ge=0, le=5)
     review_count: int = Field(default=0, ge=0)
     photo_names: list[PhotoName] = Field(default_factory=list, max_length=8)
+    note: NoteText = ""
     favorite: bool = False
     visited: bool = False
     source: Literal["places", "manual", "import"] = "manual"

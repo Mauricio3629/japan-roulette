@@ -1,5 +1,6 @@
 import { estimateTravelMinutes, FARE_LABEL, fareTier, googleMapsUrl, imageSearchUrl } from '../core/geo'
 import type { LatLng, Spot } from '../core/types'
+import { NoteEditor } from './NoteEditor'
 import { SpotPhotos } from './SpotPhotos'
 import { CloseButton, Modal } from './ui'
 
@@ -8,11 +9,19 @@ export function SpotDetailsModal({
   origin,
   onClose,
   onToggle,
+  isGuest,
+  savingNote,
+  onSaveNote,
+  onCreateAccount,
 }: {
   spot: Spot | null
   origin: LatLng
   onClose: () => void
   onToggle: (spot: Spot, field: 'favorite' | 'visited') => void
+  isGuest: boolean
+  savingNote: boolean
+  onSaveNote: (spot: Spot, note: string) => void
+  onCreateAccount: () => void
 }) {
   return (
     <Modal open={!!spot} onClose={onClose} label="Spot details">
@@ -43,6 +52,14 @@ export function SpotDetailsModal({
             <p className="rounded-2xl border border-stone-200/70 bg-stone-50 p-3.5 text-xs leading-relaxed text-zinc-600 sm:text-sm">
               {spot.description || `${spot.city}, ${spot.prefecture}`}
             </p>
+
+            <NoteEditor
+              spot={spot}
+              isGuest={isGuest}
+              saving={savingNote}
+              onSave={(note) => onSaveNote(spot, note)}
+              onCreateAccount={onCreateAccount}
+            />
 
             <div className="grid grid-cols-2 gap-2">
               <button

@@ -272,7 +272,7 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
       if (status === 'FAVORITES' && !s.favorite) return false
       if (status === 'VISITED' && !s.visited) return false
       if (status === 'UNVISITED' && s.visited) return false
-      if (needle && !`${s.name} ${s.city} ${s.prefecture} ${s.vibe} ${s.description}`.toLowerCase().includes(needle)) return false
+      if (needle && !`${s.name} ${s.city} ${s.prefecture} ${s.vibe} ${s.description} ${s.note}`.toLowerCase().includes(needle)) return false
       return true
     })
     const groups = new Map<string, Map<string, Spot[]>>()
@@ -389,6 +389,11 @@ function SpotRow({ spot, origin, onToggle, onOpenDetails, onDelete }: {
         <div className="flex flex-wrap items-center gap-1.5">
           <span className={`text-xs font-extrabold text-zinc-900 sm:text-sm ${spot.visited ? 'line-through' : ''}`}>{spot.name}</span>
           {spot.rating != null && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">★ {spot.rating}</span>}
+          {spot.note && (
+            <span title={spot.note} aria-label="Has a personal note" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">
+              📝 Note
+            </span>
+          )}
         </div>
         <p className="text-[11px] font-medium text-zinc-500">
           {spot.vibe} · ~{estimateTravelMinutes(origin, spot)} min

@@ -63,7 +63,7 @@ export function createApiClient(opts: ApiClientOptions) {
     listSpots: () => request<Spot[]>('GET', '/api/spots'),
     createSpot: (input: ManualSpotInput) => request<Spot>('POST', '/api/spots', input),
     discover: (input: DiscoverInput) => request<DiscoverResult>('POST', '/api/spots/discover', input),
-    updateSpot: (id: string, changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'description'>>) =>
+    updateSpot: (id: string, changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'note'>>) =>
       request<Spot>('PATCH', `/api/spots/${encodeURIComponent(id)}`, changes),
     deleteSpot: (id: string) => request<void>('DELETE', `/api/spots/${encodeURIComponent(id)}`),
     migrateLegacy: () =>

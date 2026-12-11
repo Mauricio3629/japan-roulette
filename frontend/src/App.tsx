@@ -64,6 +64,18 @@ export default function App() {
     [mutations.update, toast],
   )
 
+  const onSaveNote = useCallback(
+    (spot: Spot, note: string) =>
+      mutations.update.mutate(
+        { id: spot.id, changes: { note } },
+        {
+          onSuccess: () => toast(note ? 'Note saved.' : 'Note deleted.', 'success'),
+          onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not save your note.', 'error'),
+        },
+      ),
+    [mutations.update, toast],
+  )
+
   const detailsSpot = spots.find((s) => s.id === detailsId) ?? null
   const signedIn = !!user && !user.isAnonymous
 
@@ -165,7 +177,19 @@ export default function App() {
       </main>
 
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} user={user} guestSpotCount={user?.isAnonymous ? spots.length : 0} />
-      <SpotDetailsModal spot={detailsSpot} origin={origin.coords} onClose={() => setDetailsId(null)} onToggle={onToggle} />
+      <SpotDetailsModal
+        spot={detailsSpot}
+        origin={origin.coords}
+        onClose={() => setDetailsId(null)}
+        onToggle={onToggle}
+        isGuest={!signedIn}
+        savingNote={mutations.update.isPending}
+        onSaveNote={onSaveNote}
+        onCreateAccount={() => {
+          setDetailsId(null)
+          setAccountOpen(true)
+        }}
+      />
     </div>
   )
 }

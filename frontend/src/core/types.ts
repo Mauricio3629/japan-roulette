@@ -27,6 +27,8 @@ export interface Spot {
   prefecture: string
   vibe: Vibe
   description: string
+  /** Personal note (registered users only) */
+  note: string
   lat: number | null
   lng: number | null
   rating: number | null

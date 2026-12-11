@@ -226,6 +226,11 @@ function WinnerCard({ spot, origin, onToggle }: { spot: Spot; origin: Origin; on
         </button>
       </div>
       <p className="text-xs leading-relaxed text-zinc-600 sm:text-sm">{spot.description}</p>
+      {spot.note && (
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-line text-amber-900">
+          📝 <b>Your note:</b> {spot.note}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-2 pt-1">
         <a
           href={googleMapsUrl(spot)}

@@ -10,7 +10,7 @@ const TOKYO_STATION = { lat: 35.6812, lng: 139.7671 }
 function spot(id: string, extra: Partial<Spot> = {}): Spot {
   return {
     id, placeId: '', name: `Spot ${id}`, city: 'Shibuya-ku', prefecture: 'Tokyo', vibe: 'Food & Ramen',
-    description: '', lat: 35.658, lng: 139.7016, rating: 4.6, reviewCount: 10, photoNames: [],
+    description: '', note: '', lat: 35.658, lng: 139.7016, rating: 4.6, reviewCount: 10, photoNames: [],
     favorite: false, visited: false, source: 'places', createdAt: null, updatedAt: null, ...extra,
   }
 }

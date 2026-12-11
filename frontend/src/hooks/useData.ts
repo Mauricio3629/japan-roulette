@@ -27,7 +27,7 @@ export function useSpotMutations(uid: string) {
   const setSpots = (fn: (old: Spot[]) => Spot[]) => qc.setQueryData<Spot[]>(key, (old) => fn(old ?? []))
 
   const update = useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: Partial<Pick<Spot, 'favorite' | 'visited'>> }) =>
+    mutationFn: ({ id, changes }: { id: string; changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'note'>> }) =>
       api.updateSpot(id, changes),
     // Optimistic: the star/check flips instantly, and rolls back if the API says no.
     onMutate: async ({ id, changes }) => {
