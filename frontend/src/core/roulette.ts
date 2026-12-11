@@ -1,11 +1,12 @@
-import { estimateTravelMinutes, fareTier } from './geo'
-import type { FareTier, LatLng, Spot, Vibe } from './types'
+import { estimateFareYen, estimateTravelMinutes } from './geo'
+import type { LatLng, Spot, Vibe } from './types'
 
 export interface RouletteFilters {
   prefecture: string | 'ALL'
   vibe: Vibe | 'ALL'
   maxMinutes: number | 'ALL'
-  fare: FareTier | 'ALL'
+  /** Max one-way fare in yen; null = no limit. A budget includes everything cheaper. */
+  maxFareYen: number | null
   excludeVisited: boolean
   favoritesOnly: boolean
 }
@@ -14,7 +15,7 @@ export const DEFAULT_FILTERS: RouletteFilters = {
   prefecture: 'ALL',
   vibe: 'ALL',
   maxMinutes: 'ALL',
-  fare: 'ALL',
+  maxFareYen: null,
   excludeVisited: true,
   favoritesOnly: false,
 }
@@ -26,7 +27,7 @@ export function eligibleSpots(spots: Spot[], f: RouletteFilters, origin: LatLng)
     if (f.prefecture !== 'ALL' && s.prefecture !== f.prefecture) return false
     if (f.vibe !== 'ALL' && s.vibe !== f.vibe) return false
     if (f.maxMinutes !== 'ALL' && estimateTravelMinutes(origin, s) > f.maxMinutes) return false
-    if (f.fare !== 'ALL' && fareTier(origin, s) !== f.fare) return false
+    if (f.maxFareYen != null && estimateFareYen(origin, s) > f.maxFareYen) return false
     return true
   })
 }

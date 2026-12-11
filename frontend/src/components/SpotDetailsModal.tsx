@@ -1,4 +1,4 @@
-import { estimateTravelMinutes, FARE_LABEL, fareTier, googleMapsUrl, imageSearchUrl } from '../core/geo'
+import { estimateFareYen, estimateTravelMinutes, formatYen, googleMapsUrl, imageSearchUrl } from '../core/geo'
 import type { LatLng, Spot } from '../core/types'
 import { NoteEditor } from './NoteEditor'
 import { SpotPhotos } from './SpotPhotos'
@@ -43,7 +43,7 @@ export function SpotDetailsModal({
                 </div>
                 <h3 className="text-lg leading-snug font-black text-zinc-900 sm:text-xl">{spot.name}</h3>
                 <p className="text-xs font-medium text-zinc-500">
-                  {spot.city} · Est. {estimateTravelMinutes(origin, spot)} min · Transit: {FARE_LABEL[fareTier(origin, spot)]}
+                  {spot.city} · Est. {estimateTravelMinutes(origin, spot)} min · Fare ~{formatYen(estimateFareYen(origin, spot))}
                 </p>
               </div>
               <CloseButton onClick={onClose} label="Close details" />

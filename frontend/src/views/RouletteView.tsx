@@ -1,8 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
-import { estimateTravelMinutes, FARE_LABEL, fareTier, googleMapsUrl } from '../core/geo'
+import { estimateFareYen, estimateTravelMinutes, formatYen, googleMapsUrl, parseBudgetYen } from '../core/geo'
 import { getPrefecture, PREFECTURES } from '../core/japan'
 import { DEFAULT_FILTERS, eligibleSpots, pickWinner, type RouletteFilters } from '../core/roulette'
-import { VIBE_EMOJI, VIBES, type FareTier, type Spot, type Station, type UserSettings } from '../core/types'
+import { VIBE_EMOJI, VIBES, type Spot, type Station, type UserSettings } from '../core/types'
 import { SpotPhotos } from '../components/SpotPhotos'
 import { useToast } from '../components/Toast'
 import { Card, Eyebrow, Field, inputCls } from '../components/ui'
@@ -24,6 +24,10 @@ export function RouletteView(props: Props) {
   const { spots, origin, settings, updateSettings, onToggle } = props
   const toast = useToast()
   const [filters, setFilters] = useState<RouletteFilters>(DEFAULT_FILTERS)
+  // What the user typed in the budget box. Only valid numbers reach `filters`.
+  const [budgetText, setBudgetText] = useState('')
+  const budget = parseBudgetYen(budgetText)
+  const budgetError = 'error' in budget ? budget.error : null
   const [showExtra, setShowExtra] = useState(false)
   const [winnerId, setWinnerId] = useState<string | null>(null)
   const [preview, setPreview] = useState<Spot | null>(null)
@@ -80,9 +84,16 @@ export function RouletteView(props: Props) {
               onClick={() => setShowExtra((v) => !v)}
               className="flex items-center gap-1 rounded-xl bg-stone-100 px-2.5 py-1 text-[11px] font-bold text-zinc-700 hover:bg-stone-200"
             >
-              ⚙️ Cost & Distance <span className="text-[9px]">{showExtra ? '▲' : '▼'}</span>
+              ⚙️ Budget & Distance <span className="text-[9px]">{showExtra ? '▲' : '▼'}</span>
             </button>
-            <button type="button" onClick={() => setFilters(DEFAULT_FILTERS)} className="text-[11px] font-bold text-rose-600 hover:text-rose-700">
+            <button
+              type="button"
+              onClick={() => {
+                setFilters(DEFAULT_FILTERS)
+                setBudgetText('')
+              }}
+              className="text-[11px] font-bold text-rose-600 hover:text-rose-700"
+            >
               Reset
             </button>
           </div>
@@ -127,15 +138,32 @@ export function RouletteView(props: Props) {
                 <option value="180">Within 3 hours</option>
               </select>
             </Field>
-            <Field label="Estimated Transit Fare" htmlFor="f-fare">
-              <select id="f-fare" className={inputCls} value={filters.fare} onChange={(e) => set('fare', e.target.value as FareTier | 'ALL')}>
-                <option value="ALL">Any Transit Fare</option>
-                {(Object.keys(FARE_LABEL) as FareTier[]).map((t) => (
-                  <option key={t} value={t}>
-                    {FARE_LABEL[t]}
-                  </option>
-                ))}
-              </select>
+            <Field label="Max One-Way Fare (¥, estimated)" htmlFor="f-fare">
+              <div className="relative">
+                <span className="pointer-events-none absolute top-1/2 left-3.5 -translate-y-1/2 text-sm font-bold text-zinc-400">¥</span>
+                <input
+                  id="f-fare"
+                  type="text"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  maxLength={9}
+                  placeholder="Any fare (e.g. 1000)"
+                  value={budgetText}
+                  aria-invalid={!!budgetError}
+                  aria-describedby="f-fare-help"
+                  onChange={(e) => {
+                    const text = e.target.value
+                    setBudgetText(text)
+                    const parsed = parseBudgetYen(text)
+                    // An invalid value keeps the last valid filter instead of wiping the pool.
+                    if ('value' in parsed) set('maxFareYen', parsed.value)
+                  }}
+                  className={`${inputCls} pl-8 ${budgetError ? 'border-rose-400 focus:border-rose-500' : ''}`}
+                />
+              </div>
+              <p id="f-fare-help" className={`mt-1 text-[11px] ${budgetError ? 'font-semibold text-rose-600' : 'text-zinc-400'}`}>
+                {budgetError ?? (filters.maxFareYen != null ? `Spots up to ${formatYen(filters.maxFareYen)} one way` : 'Leave empty for any fare')}
+              </p>
             </Field>
           </div>
         )}
@@ -213,7 +241,7 @@ function WinnerCard({ spot, origin, onToggle }: { spot: Spot; origin: Origin; on
           </div>
           <h3 className="text-xl leading-tight font-black text-zinc-900 sm:text-2xl">{spot.name}</h3>
           <p className="text-xs font-semibold text-zinc-500">
-            {spot.city} · {spot.vibe} · ~{estimateTravelMinutes(origin.coords, spot)} min · Transit: {FARE_LABEL[fareTier(origin.coords, spot)]}
+            {spot.city} · {spot.vibe} · ~{estimateTravelMinutes(origin.coords, spot)} min · ~{formatYen(estimateFareYen(origin.coords, spot))}
           </p>
         </div>
         <button

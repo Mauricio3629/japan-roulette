@@ -91,7 +91,6 @@ export interface Prefecture {
   lng: number
 }
 
-export type FareTier = 'LOW' | 'MID' | 'HIGH'
 
 export interface LatLng {
   lat: number

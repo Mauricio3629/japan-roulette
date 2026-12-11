@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { ApiError, createApiClient } from './api'
-import { estimateTravelMinutes, fareTier, googleMapsUrl } from './geo'
+import { estimateFareYen, estimateTravelMinutes, googleMapsUrl, parseBudgetYen } from './geo'
 import { detectPrefecture, validateCityPrefecture } from './japan'
 import { DEFAULT_FILTERS, eligibleSpots, pickWinner, type SpinResult } from './roulette'
 import type { Spot } from './types'
@@ -34,17 +34,57 @@ describe('geo', () => {
     expect(estimateTravelMinutes(TOKYO_STATION, spot('a'))).toBeLessThan(40)
     const kyoto = spot('k', { prefecture: 'Kyoto', lat: 35.0116, lng: 135.7681 })
     expect(estimateTravelMinutes(TOKYO_STATION, kyoto)).toBeGreaterThan(180)
-    expect(fareTier(TOKYO_STATION, kyoto)).toBe('HIGH')
+    expect(estimateFareYen(TOKYO_STATION, kyoto)).toBeGreaterThan(10_000) // Shinkansen territory
   })
   it('falls back to prefecture center without coordinates', () => {
-    expect(fareTier(TOKYO_STATION, spot('x', { lat: null, lng: null }))).toBe('LOW')
+    expect(estimateFareYen(TOKYO_STATION, spot('x', { lat: null, lng: null }))).toBeLessThan(400)
   })
   it('builds place-id links when available', () => {
     expect(googleMapsUrl(spot('a', { placeId: 'ChIJ123' }))).toContain('query_place_id=ChIJ123')
   })
 })
 
+const SHIBUYA = { lat: 35.658, lng: 139.7016 }
+const YOKOHAMA = { lat: 35.4658, lng: 139.6223 }
+const KAMAKURA = { lat: 35.3192, lng: 139.5467 }
+
+describe('fares', () => {
+  it('lands close to real JR fares from Tokyo Station', () => {
+    const fare = (c: { lat: number; lng: number }) => estimateFareYen(TOKYO_STATION, spot('f', c))
+    expect(fare(SHIBUYA)).toBe(170) // real: ¥170–210
+    expect(fare(YOKOHAMA)).toBeGreaterThanOrEqual(450) // real: ~¥490
+    expect(fare(YOKOHAMA)).toBeLessThanOrEqual(650)
+    expect(fare(KAMAKURA)).toBeGreaterThanOrEqual(800) // real: ~¥950
+    expect(fare(KAMAKURA)).toBeLessThanOrEqual(1100)
+  })
+
+  it('parses the budget box', () => {
+    expect(parseBudgetYen('')).toEqual({ value: null })
+    expect(parseBudgetYen('  ')).toEqual({ value: null })
+    expect(parseBudgetYen('1000')).toEqual({ value: 1000 })
+    expect(parseBudgetYen('1,000')).toEqual({ value: 1000 })
+    expect(parseBudgetYen('¥ 2,500')).toEqual({ value: 2500 })
+    for (const bad of ['abc', '1e3', '-500', '12.5', '0x10', '100', '999999']) {
+      expect(parseBudgetYen(bad)).toHaveProperty('error')
+    }
+  })
+})
+
 describe('roulette', () => {
+  it('a budget includes everything cheaper (the ¥400 vs ¥1,000 bug)', () => {
+    const spots = [spot('near', SHIBUYA), spot('mid', YOKOHAMA), spot('far', KAMAKURA)]
+    const ids = (max: number | null) =>
+      eligibleSpots(spots, { ...DEFAULT_FILTERS, maxFareYen: max }, TOKYO_STATION).map((s) => s.id)
+    // estimates: Shibuya ¥170, Yokohama ¥550, Kamakura ¥910
+    expect(ids(400)).toEqual(['near'])
+    expect(ids(700)).toEqual(['near', 'mid'])
+    expect(ids(1000)).toEqual(['near', 'mid', 'far'])
+    expect(ids(550)).toEqual(['near', 'mid']) // the limit itself is included (<=)
+    expect(ids(null)).toEqual(['near', 'mid', 'far'])
+    // every spot allowed at ¥400 is still allowed at ¥1,000
+    expect(ids(1000)).toEqual(expect.arrayContaining(ids(400)))
+  })
+
   it('filters by visited/favorites/vibe/time', () => {
     const spots = [spot('1', { visited: true }), spot('2', { favorite: true }), spot('3', { vibe: 'Cafes & Sweets' })]
     expect(eligibleSpots(spots, DEFAULT_FILTERS, TOKYO_STATION).map((s) => s.id)).toEqual(['2', '3'])
