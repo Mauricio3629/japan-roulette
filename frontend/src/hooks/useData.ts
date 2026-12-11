@@ -61,12 +61,7 @@ export function useSpotMutations(uid: string) {
     onSuccess: (res) => setSpots((old) => [...res.added, ...old]),
   })
 
-  const importBackup = useMutation({
-    mutationFn: (backup: unknown) => api.importBackup(backup),
-    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
-  })
-
-  return { update, remove, create, discover, importBackup }
+  return { update, remove, create, discover }
 }
 
 export function useSettings(uid: string | undefined) {

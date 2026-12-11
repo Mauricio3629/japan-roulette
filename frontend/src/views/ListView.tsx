@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { ApiError } from '../core/api'
 import { estimateTravelMinutes } from '../core/geo'
 import { CITY_SUGGESTIONS, detectPrefecture, getPrefecture, PREFECTURES, validateCityPrefecture } from '../core/japan'
@@ -258,7 +258,6 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [q, setQ] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
-  const fileRef = useRef<HTMLInputElement>(null)
 
   const counts = {
     ALL: spots.length,
@@ -288,35 +287,6 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
   }, [spots, status, q])
 
   const toggle = (key: string) => setCollapsed((c) => ({ ...c, [key]: !c[key] }))
-
-  function exportBackup() {
-    const backup = {
-      app: 'Japan Day-Trip Roulette',
-      version: 2,
-      exportedAt: new Date().toISOString(),
-      spots: spots.map(({ id, placeId, name, city, prefecture, vibe, description, lat, lng, rating, reviewCount }) => ({
-        id, placeId, name, city, prefecture, vibe, description, lat, lng, rating, reviewCount,
-      })),
-      favoriteIds: Object.fromEntries(spots.filter((s) => s.favorite).map((s) => [s.id, true])),
-      visitedIds: Object.fromEntries(spots.filter((s) => s.visited).map((s) => [s.id, true])),
-    }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' }))
-    const a = Object.assign(document.createElement('a'), { href: url, download: `japan-daytrip-backup-${new Date().toISOString().slice(0, 10)}.json` })
-    a.click()
-    URL.revokeObjectURL(url)
-    toast('Backup exported!', 'success')
-  }
-
-  async function importFile(file: File) {
-    if (file.size > 2_000_000) return toast('Backup file is too large (max 2 MB).', 'error')
-    try {
-      const parsed: unknown = JSON.parse(await file.text())
-      const r = await mutations.importBackup.mutateAsync(parsed)
-      toast(`Imported ${r.imported} spot${r.imported === 1 ? '' : 's'}${r.skipped ? `, skipped ${r.skipped}` : ''}.`, 'success')
-    } catch (e) {
-      toast(e instanceof SyntaxError ? 'That file is not valid JSON.' : errMsg(e), 'error')
-    }
-  }
 
   const PILLS: [StatusFilter, string][] = [['ALL', 'All'], ['FAVORITES', '★ Favorites'], ['UNVISITED', 'Non Visited'], ['VISITED', '✓ Visited']]
 
@@ -401,28 +371,6 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
         )}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-stone-100 pt-3">
-        <span className="text-[11px] font-medium text-zinc-400">Need a file copy? Export or merge a backup anytime.</span>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={exportBackup} disabled={spots.length === 0} className="rounded-xl bg-stone-100 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:bg-stone-200 disabled:opacity-50">
-            📤 Export Backup
-          </button>
-          <button type="button" disabled={mutations.importBackup.isPending} onClick={() => fileRef.current?.click()} className="rounded-xl bg-stone-100 px-3 py-1.5 text-xs font-bold text-zinc-700 hover:bg-stone-200">
-            📥 Import Backup
-          </button>
-          <input
-            ref={fileRef}
-            type="file"
-            accept=".json,application/json"
-            className="hidden"
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              e.target.value = ''
-              if (f) void importFile(f)
-            }}
-          />
-        </div>
-      </div>
     </Card>
   )
 }

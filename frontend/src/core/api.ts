@@ -66,8 +66,6 @@ export function createApiClient(opts: ApiClientOptions) {
     updateSpot: (id: string, changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'description'>>) =>
       request<Spot>('PATCH', `/api/spots/${encodeURIComponent(id)}`, changes),
     deleteSpot: (id: string) => request<void>('DELETE', `/api/spots/${encodeURIComponent(id)}`),
-    importBackup: (backup: unknown) =>
-      request<{ imported: number; skipped: number }>('POST', '/api/spots/import', backup),
     migrateLegacy: () =>
       request<{ found: boolean; imported: number; skipped: number }>('POST', '/api/spots/migrate-legacy'),
     getSettings: () => request<UserSettings>('GET', '/api/me/settings'),

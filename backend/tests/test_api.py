@@ -211,16 +211,23 @@ def test_photo_names_strip_leaked_keys():
     assert names == ["places/ChIJabc/photos/AAA"] and PHOTO_NAME_RE.match(names[0])
 
 
-def test_import_validates_and_dedups(client):
-    payload = {
-        "spots": [LEGACY_SPOT, LEGACY_SPOT, {"name": "<script>", "prefecture": "Mars"}, "junk"],
+def test_import_endpoint_is_gone(client):
+    assert client.post("/api/spots/import", json={"spots": []}, headers=auth()).status_code in (404, 405)
+
+
+def test_migrate_legacy_skips_garbage_dedups_and_strips_keys(client, repo):
+    import json
+
+    repo.legacy[("alice", "japan-daytrip-roulette")] = {
+        "spotsJson": json.dumps(
+            [LEGACY_SPOT, LEGACY_SPOT, {"name": "<script>", "prefecture": "Mars"}, "junk"]
+        ),
         "favoriteIds": {"spot_1": True},
         "visitedIds": {},
-        "app": "Japan Day-Trip Roulette",
     }
-    r = client.post("/api/spots/import", json=payload, headers=auth())
-    assert r.json() == {"imported": 1, "skipped": 3}
-    spots = client.get("/api/spots", headers=auth()).json()
+    r = client.post("/api/spots/migrate-legacy", headers=auth("alice"))
+    assert r.json() == {"found": True, "imported": 1, "skipped": 3}
+    spots = client.get("/api/spots", headers=auth("alice")).json()
     assert spots[0]["favorite"] is True and "AIza" not in str(spots)
 
 

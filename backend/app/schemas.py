@@ -3,7 +3,7 @@
 import re
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Any, Literal
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
 from pydantic.alias_generators import to_camel
@@ -112,19 +112,6 @@ class DiscoverResponse(ApiModel):
     added: list[Spot]
     searched_areas: list[str]
     exhausted: bool
-
-
-class ImportRequest(ApiModel):
-    model_config = ConfigDict(extra="ignore")
-
-    spots: list[Any] = Field(default_factory=list, max_length=1000)  # bad items are skipped, not fatal
-    visited_ids: dict[str, bool] = Field(default_factory=dict)
-    favorite_ids: dict[str, bool] = Field(default_factory=dict)
-
-
-class ImportResponse(ApiModel):
-    imported: int
-    skipped: int
 
 
 # --------------------------------------------------------------------------- settings

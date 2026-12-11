@@ -15,7 +15,7 @@ React (Firebase Auth) ──Bearer ID token──► FastAPI (Cloud Run) ──�
 |---|---|
 | Maps key hardcoded in the JS and written into every photo URL | Key lives only in Secret Manager. The client gets `photoNames`, and `GET /api/photos/resolve` returns an image URL **without the key** |
 | All spots stored as one JSON string in a single doc (1 MiB limit, last write wins) | One document per spot. Favorite/visited are updated field by field |
-| Imported backups went in with no validation | Pydantic validates everything: 47 prefectures, city↔prefecture, lengths, coordinates, max 1,000 spots |
+| Request bodies were trusted as-is | Pydantic validates everything: 47 prefectures, city↔prefecture, lengths, coordinates, max 1,000 spots |
 | No limits | Per-user rate limit (anonymous users get a stricter one), optional App Check |
 | Raw Firebase/Google errors shown to the user | Generic messages. Details only go to the logs |
 
@@ -30,7 +30,6 @@ All of them require `Authorization: Bearer <Firebase ID token>`, plus `X-Firebas
 | POST | `/api/spots/discover` | Search Places, rank (4.5★+ first), dedup, and save |
 | PATCH | `/api/spots/{id}` | `favorite`, `visited`, `description` |
 | DELETE | `/api/spots/{id}` | Delete |
-| POST | `/api/spots/import` | Import a JSON backup from the old app |
 | POST | `/api/spots/migrate-legacy` | Copy data from `artifacts/{appId}/users/{uid}/profile/travelData` |
 | GET/PUT | `/api/me/settings` | Custom stations, active station, recent areas |
 | GET | `/api/photos/resolve?name=places/…/photos/…` | Temporary image URL without the key |

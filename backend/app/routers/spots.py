@@ -10,8 +10,6 @@ from app.repositories.spots import dedup_keys
 from app.schemas import (
     DiscoverRequest,
     DiscoverResponse,
-    ImportRequest,
-    ImportResponse,
     ManualSpotCreate,
     MigrationResponse,
     Spot,
@@ -139,7 +137,7 @@ async def delete_spot(spot_id: str, user: WriteUser, repo: Repo) -> Response:
     return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
-async def _import(
+async def _copy_legacy_spots(
     repo: Repo, uid: str, raw_spots: list, fav: dict, vis: dict, settings: Settings
 ) -> tuple[int, int]:
     seen = await repo.existing_keys(uid)
@@ -158,16 +156,6 @@ async def _import(
     return len(to_create), skipped
 
 
-@router.post("/import", response_model=ImportResponse)
-async def import_backup(
-    body: ImportRequest, user: WriteUser, repo: Repo, settings: SettingsDep
-) -> ImportResponse:
-    imported, skipped = await _import(
-        repo, user.uid, body.spots, body.favorite_ids, body.visited_ids, settings
-    )
-    return ImportResponse(imported=imported, skipped=skipped)
-
-
 @router.post("/migrate-legacy", response_model=MigrationResponse)
 async def migrate_legacy(user: WriteUser, repo: Repo, settings: SettingsDep) -> MigrationResponse:
     """One-shot copy from the old artifacts/{appId}/users/{uid}/profile/travelData blob."""
@@ -176,5 +164,7 @@ async def migrate_legacy(user: WriteUser, repo: Repo, settings: SettingsDep) -> 
         return MigrationResponse(found=False, imported=0, skipped=0)
     fav = doc.get("favoriteIds") if isinstance(doc.get("favoriteIds"), dict) else {}
     vis = doc.get("visitedIds") if isinstance(doc.get("visitedIds"), dict) else {}
-    imported, skipped = await _import(repo, user.uid, spots_from_legacy_document(doc), fav, vis, settings)
+    imported, skipped = await _copy_legacy_spots(
+        repo, user.uid, spots_from_legacy_document(doc), fav, vis, settings
+    )
     return MigrationResponse(found=True, imported=imported, skipped=skipped)

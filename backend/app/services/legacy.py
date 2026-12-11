@@ -1,4 +1,4 @@
-"""Converts data from the old single-file app (backups and the legacy Firestore blob)."""
+"""Converts data saved by the old single-file app (its Firestore blob) to the new format."""
 
 import json
 import logging

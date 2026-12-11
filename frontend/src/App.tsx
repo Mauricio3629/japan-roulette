@@ -13,6 +13,25 @@ import { RouletteView } from './views/RouletteView'
 
 type Tab = 'roulette' | 'list' | 'prefectures'
 
+/** Without a session every API call would fail, so show one clear message instead of a half-working UI. */
+function SessionError() {
+  return (
+    <div role="alert" className="space-y-3 rounded-3xl border border-rose-200 bg-rose-50 p-6 text-center">
+      <p className="text-sm font-extrabold text-rose-800">We couldn't start your session</p>
+      <p className="mx-auto max-w-md text-xs text-rose-700">
+        This usually means a connection problem or a sign-in setting in Firebase. Your saved spots are safe.
+      </p>
+      <button
+        type="button"
+        onClick={() => window.location.reload()}
+        className="rounded-2xl bg-rose-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-rose-700"
+      >
+        Try again
+      </button>
+    </div>
+  )
+}
+
 export default function App() {
   const { user, ready, failed } = useAuth()
   const uid = user?.uid ?? ''
@@ -94,11 +113,6 @@ export default function App() {
       </header>
 
       <main className="mx-auto w-full max-w-3xl flex-1 space-y-4 px-3 py-4 sm:px-6 sm:py-6">
-        {failed && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
-            Could not start a session. Check your connection and reload.
-          </div>
-        )}
         {spotsQ.isError && (
           <div className="flex items-center justify-between gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-semibold text-rose-700">
             <span>Could not load your list. {spotsQ.error instanceof ApiError ? spotsQ.error.message : ''}</span>
@@ -107,7 +121,9 @@ export default function App() {
             </button>
           </div>
         )}
-        {!ready || (spotsQ.isLoading && !!uid) ? (
+        {failed && !user ? (
+          <SessionError />
+        ) : !ready || (spotsQ.isLoading && !!uid) ? (
           <div className="space-y-4">
             {[0, 1, 2].map((i) => (
               <div key={i} className="h-36 animate-pulse rounded-3xl bg-stone-200/60" />
