@@ -72,7 +72,7 @@ gcloud run deploy japan-roulette-api \
   Firebase tokens on every `/api` route.
 - `--max-instances 3` also caps the bill.
 
-Check it: `curl "$(gcloud run services describe japan-roulette-api --region us-central1 --format='value(status.url)')/healthz"`
+Check it: `curl "$(gcloud run services describe japan-roulette-api --region us-central1 --format='value(status.url)')/health"`
 should print `{"status":"ok"}`.
 
 ### 4. Frontend → Firebase Hosting (every release)
@@ -104,5 +104,6 @@ a few hours. Until then the old link keeps showing the old app.
 | `builds submit` → permission denied on bucket/registry | Re-run the service account loop in step 2 |
 | Cloud Run logs: `Permission denied on secret` | Re-run the `secrets add-iam-policy-binding` line |
 | App: "Could not load your list", logs show `403 ... Firestore` | Missing `roles/datastore.user` on the service account |
+| `/healthz` returns Google's own 404 page | Cloud Run reserves paths ending in `z`: use `/health` |
 | Every request is 401 in production | `FIREBASE_PROJECT_ID` env var missing/wrong |
 | Cloud Run logs `firebaseauth` permission errors | Missing `roles/firebaseauth.viewer` (needed for revocation checks) |

@@ -14,6 +14,9 @@ router = APIRouter(tags=["misc"])
 WriteUser = Annotated[CurrentUser, Depends(rate_limit("writes"))]
 
 
+# Cloud Run's front end reserves some paths ending in "z" (like /healthz) and answers them
+# itself with a 404, so production health checks use /health. /healthz stays for local use.
+@router.get("/health", include_in_schema=False)
 @router.get("/healthz", include_in_schema=False)
 async def healthz() -> dict:
     return {"status": "ok"}

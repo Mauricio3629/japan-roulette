@@ -36,8 +36,8 @@ def test_requires_bearer_token(client):
 
 
 def test_health_is_public_and_has_security_headers(client):
-    r = client.get("/healthz")
-    assert r.status_code == 200
+    r = client.get("/health")
+    assert r.status_code == 200 and client.get("/healthz").status_code == 200
     assert r.headers["x-content-type-options"] == "nosniff"
     assert r.headers["x-frame-options"] == "DENY"
 
