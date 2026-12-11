@@ -255,3 +255,11 @@ def test_settings_roundtrip_and_validation(client):
     assert client.get("/api/me/settings", headers=auth()).json()["customStations"][0]["name"] == "Nakameguro"
     too_many = {**body, "recentAreas": [body["recentAreas"][0]] * 5}
     assert client.put("/api/me/settings", json=too_many, headers=auth()).status_code == 422
+
+
+def test_token_revocation_flag_reaches_verifier():
+    from app.config import Settings
+    from app.security import get_token_verifier
+
+    assert get_token_verifier(Settings(check_token_revocation=False))._check_revoked is False
+    assert get_token_verifier(Settings())._check_revoked is True

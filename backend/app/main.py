@@ -14,15 +14,27 @@ from app.services.places import PlacesClient
 log = logging.getLogger("japan_roulette")
 
 
-def _build_repo(settings: Settings) -> SpotRepository:
-    if settings.environment == "test" or not settings.firebase_project_id:
-        log.warning("FIREBASE_PROJECT_ID not set: using in-memory storage (data is NOT persisted)")
-        return InMemorySpotRepository()
+def _init_firebase(settings: Settings) -> None:
+    """Token verification needs the Firebase app even when storage is in memory."""
+    if settings.environment == "test":
+        return
+    if not settings.firebase_project_id:
+        log.error("FIREBASE_PROJECT_ID is not set: every authenticated request will be rejected")
+        return
     import firebase_admin
-    from firebase_admin import firestore_async
 
     if not firebase_admin._apps:
         firebase_admin.initialize_app(options={"projectId": settings.firebase_project_id})
+
+
+def _build_repo(settings: Settings) -> SpotRepository:
+    if settings.environment == "test" or settings.storage_backend == "memory":
+        log.warning("STORAGE_BACKEND=memory: data is NOT persisted and is lost on restart")
+        return InMemorySpotRepository()
+    if not settings.firebase_project_id:
+        raise RuntimeError("Set FIREBASE_PROJECT_ID, or STORAGE_BACKEND=memory for a quick local run")
+    from firebase_admin import firestore_async
+
     return FirestoreSpotRepository(firestore_async.client())
 
 
@@ -36,10 +48,11 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         http = http_client or httpx.AsyncClient(timeout=settings.places_timeout_seconds)
+        _init_firebase(settings)
         app.state.repo = repo or _build_repo(settings)
         app.state.places = PlacesClient(settings.gmaps_api_key.get_secret_value(), http)
-        if settings.is_production and not settings.gmaps_api_key.get_secret_value():
-            log.error("GMAPS_API_KEY is empty in production")
+        if not settings.gmaps_api_key.get_secret_value():
+            log.warning("GMAPS_API_KEY is empty: place search and photos are disabled")
         yield
         if http_client is None:
             await http.aclose()

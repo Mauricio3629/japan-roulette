@@ -11,6 +11,7 @@ from fastapi import Depends, Header, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
+from app.firebase_tokens import FirebaseCertCache, verify_firebase_id_token
 
 log = logging.getLogger(__name__)
 
@@ -28,12 +29,21 @@ class TokenVerifier(Protocol):
 
 
 class FirebaseTokenVerifier:
-    """Thin wrapper so tests can swap in a fake without touching firebase_admin."""
+    """Production verifier. Tests swap in a fake through the get_token_verifier dependency."""
+
+    def __init__(self, project_id: str, check_revoked: bool, certs: FirebaseCertCache) -> None:
+        self._project_id = project_id
+        self._check_revoked = check_revoked
+        self._certs = certs
 
     def verify_id_token(self, token: str) -> dict:
-        from firebase_admin import auth
+        claims = verify_firebase_id_token(token, self._project_id, self._certs)
+        if self._check_revoked:
+            # Needs Google Cloud credentials (present on Cloud Run).
+            from firebase_admin import auth
 
-        return auth.verify_id_token(token, check_revoked=True)
+            auth.verify_id_token(token, check_revoked=True)
+        return claims
 
     def verify_app_check(self, token: str) -> dict:
         from firebase_admin import app_check
@@ -41,11 +51,11 @@ class FirebaseTokenVerifier:
         return app_check.verify_token(token)
 
 
-_verifier: TokenVerifier = FirebaseTokenVerifier()
+_certs = FirebaseCertCache()
 
 
-def get_token_verifier() -> TokenVerifier:
-    return _verifier
+def get_token_verifier(settings: Annotated[Settings, Depends(get_settings)]) -> TokenVerifier:
+    return FirebaseTokenVerifier(settings.firebase_project_id, settings.check_token_revocation, _certs)
 
 
 _UNAUTHORIZED = HTTPException(

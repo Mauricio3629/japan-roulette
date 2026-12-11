@@ -1,6 +1,7 @@
 """Application settings loaded from environment variables (or a local .env file)."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -20,6 +21,11 @@ class Settings(BaseSettings):
 
     # --- Firebase -----------------------------------------------------------
     firebase_project_id: str = ""
+    # "firestore" in production; "memory" to try the API locally without Google Cloud credentials.
+    storage_backend: Literal["firestore", "memory"] = "firestore"
+    # Revocation checks call the Firebase Admin API and need Google Cloud credentials
+    # (Cloud Run has them; a laptop usually doesn't). Signature/expiry are always checked.
+    check_token_revocation: bool = True
     legacy_app_id: str = "japan-daytrip-roulette"
     allow_anonymous_users: bool = True
     enforce_app_check: bool = False
