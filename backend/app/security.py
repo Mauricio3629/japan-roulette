@@ -11,7 +11,7 @@ from fastapi import Depends, Header, HTTPException, status
 from fastapi.concurrency import run_in_threadpool
 
 from app.config import Settings, get_settings
-from app.firebase_tokens import FirebaseCertCache, verify_firebase_id_token
+from app.firebase_tokens import FirebaseCertCache, InvalidIdToken, verify_firebase_id_token
 
 log = logging.getLogger(__name__)
 
@@ -77,8 +77,12 @@ async def get_current_user(
 
     try:
         claims = await run_in_threadpool(verifier.verify_id_token, token)
-    except Exception:  # firebase_admin raises several error types; never leak which one
-        log.info("Rejected ID token", exc_info=True)
+    except InvalidIdToken as exc:
+        # Expected (expired, forged, wrong project...): one line, no stack trace, never the token.
+        log.info("Rejected ID token: %s", exc)
+        raise _UNAUTHORIZED from None
+    except Exception:  # e.g. revocation check failures: unusual, worth a full trace
+        log.warning("ID token verification error", exc_info=True)
         raise _UNAUTHORIZED from None
 
     if settings.enforce_app_check:

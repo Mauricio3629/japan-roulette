@@ -6,6 +6,7 @@ credentials even when it doesn't use them.) Docs:
 https://firebase.google.com/docs/auth/admin/verify-id-tokens#verify_id_tokens_using_a_third-party_jwt_library
 """
 
+import logging
 import re
 import threading
 import time
@@ -16,6 +17,10 @@ from cryptography.x509 import load_pem_x509_certificate
 
 CERTS_URL = "https://www.googleapis.com/robot/v1/metadata/x509/securetoken@system.gserviceaccount.com"
 _MAX_AGE_RE = re.compile(r"max-age=(\d+)")
+# Unknown key IDs can be sent by anyone, so they may trigger at most one re-download per minute.
+MIN_REFRESH_INTERVAL = 60.0
+
+log = logging.getLogger(__name__)
 
 
 class InvalidIdToken(Exception):
@@ -25,30 +30,50 @@ class InvalidIdToken(Exception):
 class FirebaseCertCache:
     """Caches Google's public certs for as long as their Cache-Control header allows."""
 
-    def __init__(self, url: str = CERTS_URL, http: httpx.Client | None = None) -> None:
+    def __init__(
+        self,
+        url: str = CERTS_URL,
+        http: httpx.Client | None = None,
+        clock=time.monotonic,
+    ) -> None:
         self._url = url
         self._http = http or httpx.Client(timeout=5)
+        self._clock = clock
         self._keys: dict[str, object] = {}
         self._expires = 0.0
+        self._last_refresh = float("-inf")
         self._lock = threading.Lock()
 
     def key_for(self, kid: str):
         with self._lock:
-            if time.monotonic() >= self._expires or kid not in self._keys:
-                self._refresh()
+            now = self._clock()
+            expired = now >= self._expires
+            # Google rotates keys, so an unknown kid *may* be legit: re-check, but rate-limited
+            # so a flood of forged tokens can't turn us into a cert-downloading machine.
+            unknown_and_allowed = kid not in self._keys and now - self._last_refresh >= MIN_REFRESH_INTERVAL
+            if expired or unknown_and_allowed:
+                self._refresh(now, keep_old=not expired)
             key = self._keys.get(kid)
         if key is None:
             raise InvalidIdToken("unknown signing key")
         return key
 
-    def _refresh(self) -> None:
-        resp = self._http.get(self._url)
-        resp.raise_for_status()
-        self._keys = {
-            kid: load_pem_x509_certificate(pem.encode()).public_key() for kid, pem in resp.json().items()
-        }
+    def _refresh(self, now: float, keep_old: bool) -> None:
+        self._last_refresh = now
+        try:
+            resp = self._http.get(self._url)
+            resp.raise_for_status()
+            keys = {
+                kid: load_pem_x509_certificate(pem.encode()).public_key() for kid, pem in resp.json().items()
+            }
+        except Exception as exc:
+            if keep_old and self._keys:
+                log.warning("Could not refresh Firebase certs (%s); keeping cached keys", type(exc).__name__)
+                return
+            raise InvalidIdToken("could not fetch signing keys") from exc
+        self._keys = keys
         match = _MAX_AGE_RE.search(resp.headers.get("cache-control", ""))
-        self._expires = time.monotonic() + (int(match.group(1)) if match else 3600)
+        self._expires = now + (int(match.group(1)) if match else 3600)
 
 
 def verify_firebase_id_token(token: str, project_id: str, certs: FirebaseCertCache) -> dict:

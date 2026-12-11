@@ -104,3 +104,62 @@ def test_rejects_alg_none_and_garbage(certs):
 def test_requires_project_id(certs):
     with pytest.raises(InvalidIdToken):
         verify_firebase_id_token(token(), "", certs)
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = 1000.0
+
+    def __call__(self) -> float:
+        return self.now
+
+
+def _counting_cache(clock, fail: dict | None = None):
+    calls = {"n": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["n"] += 1
+        if fail and fail.get("on"):
+            return httpx.Response(503)
+        return httpx.Response(200, json={"kid1": CERT_PEM}, headers={"cache-control": "max-age=600"})
+
+    cache = FirebaseCertCache(
+        url="https://certs.test", http=httpx.Client(transport=httpx.MockTransport(handler)), clock=clock
+    )
+    return cache, calls
+
+
+def test_forged_kids_cannot_flood_cert_downloads():
+    clock = FakeClock()
+    cache, calls = _counting_cache(clock)
+    verify_firebase_id_token(token(), PROJECT, cache)  # first fetch
+    for i in range(50):
+        with pytest.raises(InvalidIdToken):
+            verify_firebase_id_token(token(kid=f"forged-{i}"), PROJECT, cache)
+    assert calls["n"] == 1  # certs were just downloaded: no re-check at all
+    clock.now += 61
+    for i in range(50):
+        with pytest.raises(InvalidIdToken):
+            verify_firebase_id_token(token(kid=f"late-{i}"), PROJECT, cache)
+    assert calls["n"] == 2  # at most one re-check per minute, however many forged tokens arrive
+
+
+def test_expired_cache_always_refreshes():
+    clock = FakeClock()
+    cache, calls = _counting_cache(clock)
+    verify_firebase_id_token(token(), PROJECT, cache)
+    clock.now += 601  # past max-age
+    verify_firebase_id_token(token(), PROJECT, cache)
+    assert calls["n"] == 2
+
+
+def test_refresh_failure_keeps_valid_cached_keys():
+    clock = FakeClock()
+    fail = {"on": False}
+    cache, _ = _counting_cache(clock, fail)
+    verify_firebase_id_token(token(), PROJECT, cache)
+    fail["on"] = True
+    clock.now += 61
+    with pytest.raises(InvalidIdToken):  # unknown kid -> refresh fails, but no crash
+        verify_firebase_id_token(token(kid="new"), PROJECT, cache)
+    assert verify_firebase_id_token(token(), PROJECT, cache)["uid"] == "user-123"  # old key still works

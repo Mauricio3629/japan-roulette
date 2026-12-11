@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 from pydantic import SecretStr
 
 from app.config import Settings, get_settings
+from app.firebase_tokens import InvalidIdToken
 from app.main import create_app
 from app.repositories.spots import InMemorySpotRepository
 from app.security import get_token_verifier, limiter
@@ -15,7 +16,7 @@ class FakeVerifier:
     def verify_id_token(self, token: str) -> dict:
         kind, _, uid = token.partition(":")
         if kind not in ("user", "anon") or not uid:
-            raise ValueError("bad token")
+            raise InvalidIdToken("bad token")
         provider = "anonymous" if kind == "anon" else "password"
         return {
             "uid": uid,
