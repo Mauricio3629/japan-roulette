@@ -1,0 +1,11 @@
+# Builds the API image in Google Cloud (no Docker needed on your laptop).
+# Run from the REPO ROOT:
+#   gcloud builds submit --config backend/cloudbuild.yaml .
+steps:
+  - name: gcr.io/cloud-builders/docker
+    args: ["build", "-f", "backend/Dockerfile", "-t", "${_IMAGE}", "."]
+images: ["${_IMAGE}"]
+substitutions:
+  _IMAGE: us-central1-docker.pkg.dev/${PROJECT_ID}/japan-roulette/api:latest
+options:
+  logging: CLOUD_LOGGING_ONLY

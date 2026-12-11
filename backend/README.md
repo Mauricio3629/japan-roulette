@@ -64,7 +64,7 @@ To use real Firestore locally: `gcloud auth application-default login` and set `
 ```bash
 # from the repo root
 gcloud run deploy japan-roulette-api \
-  --source . --region asia-northeast1 \
+  --source . --region us-central1 \
   --set-env-vars ENVIRONMENT=production,FIREBASE_PROJECT_ID=mi-first-project-de472,ALLOWED_ORIGINS=https://<your-domain> \
   --set-secrets GMAPS_API_KEY=gmaps-server-key:latest \
   --max-instances 3

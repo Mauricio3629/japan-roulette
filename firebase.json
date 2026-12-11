@@ -4,7 +4,7 @@
     "public": "frontend/dist",
     "ignore": ["firebase.json", "**/.*"],
     "rewrites": [
-      { "source": "/api/**", "run": { "serviceId": "japan-roulette-api", "region": "asia-northeast1" } },
+      { "source": "/api/**", "run": { "serviceId": "japan-roulette-api", "region": "us-central1" } },
       { "source": "**", "destination": "/index.html" }
     ],
     "headers": [
