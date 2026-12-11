@@ -9,3 +9,5 @@ substitutions:
   _IMAGE: us-central1-docker.pkg.dev/${PROJECT_ID}/japan-roulette/api:latest
 options:
   logging: CLOUD_LOGGING_ONLY
+  # Needed so ${PROJECT_ID} inside _IMAGE gets expanded (Cloud Build doesn't nest by default).
+  dynamicSubstitutions: true
