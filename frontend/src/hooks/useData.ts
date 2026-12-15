@@ -1,5 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useEffect, useRef } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { ApiError } from '../core/api'
+import { chunk, createPendingDelete, setSelected } from '../core/selection'
 import type { DiscoverInput, ManualSpotInput, Spot, UserSettings } from '../core/types'
 import { api } from '../lib/api'
 
@@ -62,6 +64,72 @@ export function useSpotMutations(uid: string) {
   })
 
   return { update, remove, create, discover }
+}
+
+export const UNDO_WINDOW_MS = 5000
+
+/**
+ * Select & delete with Undo. Spots are hidden right away, but the request is only sent
+ * after UNDO_WINDOW_MS. Undo just un-hides them: nothing ever reached the server.
+ */
+export function useBulkDelete(uid: string, onError: (msg: string) => void) {
+  const qc = useQueryClient()
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(() => new Set())
+  const [waiting, setWaiting] = useState<{ batch: number; count: number } | null>(null)
+
+  // Latest values for the commit callback, which outlives renders.
+  const latest = useRef({ uid, qc, onError })
+  latest.current = { uid, qc, onError }
+
+  const [queue] = useState(() =>
+    createPendingDelete({
+      delayMs: UNDO_WINDOW_MS,
+      commit: async (ids) => {
+        setWaiting(null)
+        const { uid, qc, onError } = latest.current
+        const key = spotsKey(uid)
+        try {
+          for (const part of chunk(ids)) await api.bulkDeleteSpots(part)
+          const gone = new Set(ids)
+          qc.setQueryData<Spot[]>(key, (old) => (old ?? []).filter((s) => !gone.has(s.id)))
+        } catch (e) {
+          // Some chunks may have gone through: ask the server what is really left.
+          onError(e instanceof ApiError ? e.message : 'Could not delete those spots.')
+          await qc.invalidateQueries({ queryKey: key })
+        } finally {
+          setHidden((h) => setSelected(h, ids, false))
+        }
+      },
+    }),
+  )
+
+  // Leaving the page or the app: send what's waiting instead of silently dropping it.
+  useEffect(() => {
+    const onHide = () => queue.flush()
+    window.addEventListener('pagehide', onHide)
+    return () => {
+      window.removeEventListener('pagehide', onHide)
+      queue.flush()
+    }
+  }, [queue])
+
+  const schedule = useCallback(
+    (ids: string[]) => {
+      if (ids.length === 0) return
+      queue.schedule(ids)
+      setHidden((h) => setSelected(h, ids, true))
+      setWaiting((w) => ({ batch: (w?.batch ?? 0) + 1, count: ids.length }))
+    },
+    [queue],
+  )
+
+  const undo = useCallback(() => {
+    const ids = queue.undo()
+    setWaiting(null)
+    if (ids) setHidden((h) => setSelected(h, ids, false))
+  }, [queue])
+
+  return { hidden, waiting, schedule, undo }
 }
 
 export function useSettings(uid: string | undefined) {

@@ -1,11 +1,21 @@
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { AccountModal } from './components/AccountModal'
 import { SpotDetailsModal } from './components/SpotDetailsModal'
 import { useToast } from './components/Toast'
+import { UndoBar } from './components/UndoBar'
 import { ApiError } from './core/api'
 import type { Spot } from './core/types'
 import { useAuth } from './hooks/useAuth'
-import { DEFAULT_SETTINGS, useLegacyMigration, useSettings, useSpotMutations, useSpots, useUpdateSettings } from './hooks/useData'
+import {
+  DEFAULT_SETTINGS,
+  UNDO_WINDOW_MS,
+  useBulkDelete,
+  useLegacyMigration,
+  useSettings,
+  useSpotMutations,
+  useSpots,
+  useUpdateSettings,
+} from './hooks/useData'
 import { useOrigin } from './hooks/useOrigin'
 import { ListView } from './views/ListView'
 import { PrefecturesView } from './views/PrefecturesView'
@@ -44,7 +54,15 @@ export default function App() {
 
   const spotsQ = useSpots(uid || undefined)
   const settingsQ = useSettings(uid || undefined)
-  const spots = spotsQ.data ?? []
+  const bulkDelete = useBulkDelete(
+    uid,
+    useCallback((msg: string) => toast(msg, 'error'), [toast]),
+  )
+  // Spots waiting to be deleted are hidden everywhere (list, roulette, counters) during the Undo window.
+  const spots = useMemo(
+    () => (spotsQ.data ?? []).filter((s) => !bulkDelete.hidden.has(s.id)),
+    [spotsQ.data, bulkDelete.hidden],
+  )
   const settings = settingsQ.data ?? DEFAULT_SETTINGS
   const mutations = useSpotMutations(uid)
   const updateSettings = useUpdateSettings(uid)
@@ -164,6 +182,7 @@ export default function App() {
             presetPrefecture={presetPref}
             onToggle={onToggle}
             onOpenDetails={setDetailsId}
+            onBulkDelete={bulkDelete.schedule}
           />
         ) : (
           <PrefecturesView
@@ -176,6 +195,7 @@ export default function App() {
         )}
       </main>
 
+      <UndoBar waiting={bulkDelete.waiting} durationMs={UNDO_WINDOW_MS} onUndo={bulkDelete.undo} />
       <AccountModal open={accountOpen} onClose={() => setAccountOpen(false)} user={user} guestSpotCount={user?.isAnonymous ? spots.length : 0} />
       <SpotDetailsModal
         spot={detailsSpot}

@@ -10,6 +10,12 @@
   }
 }
 
+/* Undo countdown bar (duration is set inline from UNDO_WINDOW_MS). */
+@keyframes jr-shrink {
+  from { transform: scaleX(1); }
+  to { transform: scaleX(0); }
+}
+
 body {
   background-color: #faf8f5;
   color: #18181b;
