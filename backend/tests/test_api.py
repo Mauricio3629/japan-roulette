@@ -346,6 +346,8 @@ def test_bulk_delete_cannot_touch_other_users_spots(client):
     )
     assert r.status_code == 200
     assert r.json() == {"deleted": 1, "notFound": [b["id"]]}
+    bob_ids = [s["id"] for s in client.get("/api/spots", headers=auth("bob")).json()]
+    assert bob_ids == [b["id"]]
 
 
 def test_bulk_delete_counts_duplicates_once(client):
@@ -364,6 +366,8 @@ def test_bulk_delete_validates_input(client):
     r = client.post("/api/spots/bulk-delete", json={"ids": []}, headers=auth("alice"))
     assert r.status_code == 422
     r = client.post("/api/spots/bulk-delete", json={"ids": ["x"] * 201}, headers=auth("alice"))
+    assert r.status_code == 422
+    r = client.post("/api/spots/bulk-delete", json={"ids": ["../hack"]}, headers=auth("alice"))
     assert r.status_code == 422
 
 
