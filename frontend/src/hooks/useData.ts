@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ApiError } from '../core/api'
 import { chunk, createPendingDelete, setSelected } from '../core/selection'
-import type { DiscoverInput, ManualSpotInput, Spot, UserSettings } from '../core/types'
+import type { DiscoverInput, ManualSpotInput, Spot, SpotFlag, UserSettings } from '../core/types'
 import { api } from '../lib/api'
 
 const spotsKey = (uid: string) => ['spots', uid] as const
@@ -29,7 +29,7 @@ export function useSpotMutations(uid: string) {
   const setSpots = (fn: (old: Spot[]) => Spot[]) => qc.setQueryData<Spot[]>(key, (old) => fn(old ?? []))
 
   const update = useMutation({
-    mutationFn: ({ id, changes }: { id: string; changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'note'>> }) =>
+    mutationFn: ({ id, changes }: { id: string; changes: Partial<Pick<Spot, SpotFlag | 'note'>> }) =>
       api.updateSpot(id, changes),
     // Optimistic: the star/check flips instantly, and rolls back if the API says no.
     onMutate: async ({ id, changes }) => {

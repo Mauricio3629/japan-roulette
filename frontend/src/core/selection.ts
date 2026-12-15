@@ -4,13 +4,17 @@ import type { Spot } from './types'
 /** Mirrors the backend limit on POST /api/spots/bulk-delete. */
 export const BULK_DELETE_MAX = 200
 
-export type QuickSelect = 'all' | 'visited' | 'unvisited'
+export type QuickSelect = 'all' | 'visited' | 'unvisited' | 'excluded'
 
 /** IDs of the given spots that match a quick-select chip. */
 export function quickSelect(spots: readonly Spot[], kind: QuickSelect): string[] {
-  return spots
-    .filter((s) => kind === 'all' || (kind === 'visited' ? s.visited : !s.visited))
-    .map((s) => s.id)
+  const match: Record<QuickSelect, (s: Spot) => boolean> = {
+    all: () => true,
+    visited: (s) => s.visited,
+    unvisited: (s) => !s.visited,
+    excluded: (s) => s.excluded,
+  }
+  return spots.filter(match[kind]).map((s) => s.id)
 }
 
 /** Adds (on=true) or removes (on=false) a group of IDs. Returns a new Set; never mutates. */

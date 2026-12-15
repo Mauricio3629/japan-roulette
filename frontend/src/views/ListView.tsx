@@ -3,13 +3,13 @@ import { ApiError } from '../core/api'
 import { estimateTravelMinutes } from '../core/geo'
 import { groupState, quickSelect, setSelected, type QuickSelect } from '../core/selection'
 import { CITY_SUGGESTIONS, detectPrefecture, getPrefecture, PREFECTURES, validateCityPrefecture } from '../core/japan'
-import { VIBE_EMOJI, VIBES, type DiscoverInput, type LatLng, type Spot, type UserSettings, type Vibe } from '../core/types'
+import { VIBE_EMOJI, VIBES, type DiscoverInput, type LatLng, type Spot, type SpotFlag, type UserSettings, type Vibe } from '../core/types'
 import { useToast } from '../components/Toast'
 import { Card, Eyebrow, Field, inputCls } from '../components/ui'
 import type { useSpotMutations } from '../hooks/useData'
 
 type Mutations = ReturnType<typeof useSpotMutations>
-type StatusFilter = 'ALL' | 'FAVORITES' | 'UNVISITED' | 'VISITED'
+type StatusFilter = 'ALL' | 'FAVORITES' | 'UNVISITED' | 'VISITED' | 'EXCLUDED'
 
 interface Props {
   spots: Spot[]
@@ -18,7 +18,7 @@ interface Props {
   settings: UserSettings
   updateSettings: (patch: Partial<UserSettings>) => void
   presetPrefecture: string
-  onToggle: (spot: Spot, field: 'favorite' | 'visited') => void
+  onToggle: (spot: Spot, field: SpotFlag) => void
   onOpenDetails: (id: string) => void
   /** Hides the spots now and deletes them after the Undo window. */
   onBulkDelete: (ids: string[]) => void
@@ -269,6 +269,7 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails, onBulkDe
     FAVORITES: spots.filter((s) => s.favorite).length,
     VISITED: spots.filter((s) => s.visited).length,
     UNVISITED: spots.filter((s) => !s.visited).length,
+    EXCLUDED: spots.filter((s) => s.excluded).length,
   }
 
   const { shown, tree } = useMemo(() => {
@@ -277,6 +278,7 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails, onBulkDe
       if (status === 'FAVORITES' && !s.favorite) return false
       if (status === 'VISITED' && !s.visited) return false
       if (status === 'UNVISITED' && s.visited) return false
+      if (status === 'EXCLUDED' && !s.excluded) return false
       if (needle && !`${s.name} ${s.city} ${s.prefecture} ${s.vibe} ${s.description} ${s.note}`.toLowerCase().includes(needle)) return false
       return true
     })
@@ -306,8 +308,8 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails, onBulkDe
     exitSelect()
   }
 
-  const PILLS: [StatusFilter, string][] = [['ALL', 'All'], ['FAVORITES', '★ Favorites'], ['UNVISITED', 'Non Visited'], ['VISITED', '✓ Visited']]
-  const QUICK: [QuickSelect, string][] = [['all', 'All shown'], ['visited', '✓ Visited'], ['unvisited', 'Not visited']]
+  const PILLS: [StatusFilter, string][] = [['ALL', 'All'], ['FAVORITES', '★ Favorites'], ['UNVISITED', 'Non Visited'], ['VISITED', '✓ Visited'], ['EXCLUDED', '🚫 Not for me']]
+  const QUICK: [QuickSelect, string][] = [['all', 'All shown'], ['excluded', '🚫 Not for me'], ['unvisited', 'Not visited']]
 
   return (
     <Card className="space-y-3.5">
@@ -334,7 +336,7 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails, onBulkDe
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
-        {PILLS.map(([k, label]) => (
+        {PILLS.filter(([k]) => k !== 'EXCLUDED' || counts.EXCLUDED > 0 || status === 'EXCLUDED').map(([k, label]) => (
           <button
             key={k}
             type="button"
@@ -531,6 +533,11 @@ function SpotRow({ spot, origin, onToggle, onOpenDetails, onDelete, selectMode, 
         <span className={`text-xs font-extrabold text-zinc-900 sm:text-sm ${spot.visited ? 'line-through' : ''}`}>{spot.name}</span>
         {spot.favorite && selectMode && <span className="text-xs text-amber-500" aria-label="Favorite">★</span>}
         {spot.rating != null && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">★ {spot.rating}</span>}
+        {spot.excluded && (
+          <span title="Never comes up in the roulette" className="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-extrabold text-rose-600">
+            🚫 Not for me
+          </span>
+        )}
         {spot.note && (
           <span title={spot.note} aria-label="Has a personal note" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">
             📝 Note

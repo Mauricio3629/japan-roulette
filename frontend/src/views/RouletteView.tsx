@@ -2,7 +2,8 @@ import { useMemo, useRef, useState } from 'react'
 import { estimateFareYen, estimateTravelMinutes, formatYen, googleMapsUrl, parseBudgetYen } from '../core/geo'
 import { getPrefecture, PREFECTURES } from '../core/japan'
 import { DEFAULT_FILTERS, eligibleSpots, pickWinner, type RouletteFilters } from '../core/roulette'
-import { VIBE_EMOJI, VIBES, type Spot, type Station, type UserSettings } from '../core/types'
+import { VIBE_EMOJI, VIBES, type Spot, type SpotFlag, type Station, type UserSettings } from '../core/types'
+import { NotForMeButton } from '../components/NotForMeButton'
 import { SpotPhotos } from '../components/SpotPhotos'
 import { useToast } from '../components/Toast'
 import { Card, Eyebrow, Field, inputCls } from '../components/ui'
@@ -16,7 +17,7 @@ interface Props {
   updateSettings: (patch: Partial<UserSettings>) => void
   requestGps: () => Promise<boolean>
   stopGps: () => void
-  onToggle: (spot: Spot, field: 'favorite' | 'visited') => void
+  onToggle: (spot: Spot, field: SpotFlag) => void
   goToList: () => void
 }
 
@@ -36,6 +37,7 @@ export function RouletteView(props: Props) {
 
   const pool = useMemo(() => eligibleSpots(spots, filters, origin.coords), [spots, filters, origin.coords])
   const winner = spots.find((s) => s.id === winnerId) ?? null
+  const excludedCount = useMemo(() => spots.filter((s) => s.excluded).length, [spots])
   const prefCounts = useMemo(() => {
     const m = new Map<string, number>()
     spots.forEach((s) => m.set(s.prefecture, (m.get(s.prefecture) ?? 0) + 1))
@@ -49,7 +51,12 @@ export function RouletteView(props: Props) {
     if (spots.length === 0) return
     const result = pickWinner(pool, settings.recentWinnerIds, winnerId)
     if (!result) {
-      toast('No spots match your current filters. Try resetting them!', 'error')
+      toast(
+        spots.every((s) => s.excluded)
+          ? 'Every saved spot is marked 🚫 Not for me. Undo one in My List to spin again.'
+          : 'No spots match your current filters. Try resetting them!',
+        'error',
+      )
       return
     }
     setSpinning(true)
@@ -76,6 +83,9 @@ export function RouletteView(props: Props) {
         <div className="flex items-center justify-between gap-2">
           <span className="text-[11px] font-extrabold tracking-wider text-zinc-500 uppercase">
             Filter Pool ({pool.length} Eligible Spot{pool.length === 1 ? '' : 's'})
+            {excludedCount > 0 && (
+              <span className="ml-1.5 font-bold tracking-normal text-rose-500 normal-case">· 🚫 {excludedCount} not for me</span>
+            )}
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -275,6 +285,7 @@ function WinnerCard({ spot, origin, onToggle }: { spot: Spot; origin: Origin; on
         >
           {spot.visited ? '✓ Visited' : 'Mark Visited'}
         </button>
+        <NotForMeButton spot={spot} onToggle={onToggle} />
       </div>
     </div>
   )

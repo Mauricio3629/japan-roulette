@@ -1,5 +1,6 @@
 import { estimateFareYen, estimateTravelMinutes, formatYen, googleMapsUrl, imageSearchUrl } from '../core/geo'
-import type { LatLng, Spot } from '../core/types'
+import type { LatLng, Spot, SpotFlag } from '../core/types'
+import { NotForMeButton } from './NotForMeButton'
 import { NoteEditor } from './NoteEditor'
 import { SpotPhotos } from './SpotPhotos'
 import { CloseButton, Modal } from './ui'
@@ -17,7 +18,7 @@ export function SpotDetailsModal({
   spot: Spot | null
   origin: LatLng
   onClose: () => void
-  onToggle: (spot: Spot, field: 'favorite' | 'visited') => void
+  onToggle: (spot: Spot, field: SpotFlag) => void
   isGuest: boolean
   savingNote: boolean
   onSaveNote: (spot: Spot, note: string) => void
@@ -76,6 +77,7 @@ export function SpotDetailsModal({
               >
                 {spot.visited ? '✓ Visited' : 'Mark Visited'}
               </button>
+              <NotForMeButton spot={spot} onToggle={onToggle} className="col-span-2" />
             </div>
 
             <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
