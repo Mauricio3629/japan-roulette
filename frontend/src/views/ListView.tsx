@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { ApiError } from '../core/api'
 import { estimateTravelMinutes } from '../core/geo'
+import { groupState, quickSelect, setSelected, type QuickSelect } from '../core/selection'
 import { CITY_SUGGESTIONS, detectPrefecture, getPrefecture, PREFECTURES, validateCityPrefecture } from '../core/japan'
 import { VIBE_EMOJI, VIBES, type DiscoverInput, type LatLng, type Spot, type UserSettings, type Vibe } from '../core/types'
 import { useToast } from '../components/Toast'
@@ -19,6 +20,8 @@ interface Props {
   presetPrefecture: string
   onToggle: (spot: Spot, field: 'favorite' | 'visited') => void
   onOpenDetails: (id: string) => void
+  /** Hides the spots now and deletes them after the Undo window. */
+  onBulkDelete: (ids: string[]) => void
 }
 
 const errMsg = (e: unknown) => (e instanceof ApiError ? e.message : 'Something went wrong. Please try again.')
@@ -253,11 +256,13 @@ function ManualSpotForm({ mutations, onDone }: { mutations: Mutations; onDone: (
   )
 }
 
-function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props) {
+function SavedList({ spots, origin, mutations, onToggle, onOpenDetails, onBulkDelete }: Props) {
   const toast = useToast()
   const [status, setStatus] = useState<StatusFilter>('ALL')
   const [q, setQ] = useState('')
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({})
+  const [selecting, setSelecting] = useState(false)
+  const [selected, setSel] = useState<ReadonlySet<string>>(() => new Set())
 
   const counts = {
     ALL: spots.length,
@@ -266,9 +271,9 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
     UNVISITED: spots.filter((s) => !s.visited).length,
   }
 
-  const tree = useMemo(() => {
+  const { shown, tree } = useMemo(() => {
     const needle = q.trim().toLowerCase()
-    const filtered = spots.filter((s) => {
+    const shown = spots.filter((s) => {
       if (status === 'FAVORITES' && !s.favorite) return false
       if (status === 'VISITED' && !s.visited) return false
       if (status === 'UNVISITED' && s.visited) return false
@@ -276,28 +281,56 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
       return true
     })
     const groups = new Map<string, Map<string, Spot[]>>()
-    for (const s of filtered) {
+    for (const s of shown) {
       const cities = groups.get(s.prefecture) ?? new Map<string, Spot[]>()
       cities.set(s.city, [...(cities.get(s.city) ?? []), s])
       groups.set(s.prefecture, cities)
     }
-    return [...groups.entries()]
+    const tree = [...groups.entries()]
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([pref, cities]) => ({ pref, cities: [...cities.entries()].sort(([a], [b]) => a.localeCompare(b)) }))
+    return { shown, tree }
   }, [spots, status, q])
 
+  // What you see is what you delete: a checked spot hidden by a filter or search is NOT deleted.
+  const targets = useMemo(() => shown.filter((s) => selected.has(s.id)), [shown, selected])
+  const favCount = targets.filter((s) => s.favorite).length
+
   const toggle = (key: string) => setCollapsed((c) => ({ ...c, [key]: !c[key] }))
+  const exitSelect = () => {
+    setSelecting(false)
+    setSel(new Set())
+  }
+  const deleteSelected = () => {
+    onBulkDelete(targets.map((s) => s.id))
+    exitSelect()
+  }
 
   const PILLS: [StatusFilter, string][] = [['ALL', 'All'], ['FAVORITES', '★ Favorites'], ['UNVISITED', 'Non Visited'], ['VISITED', '✓ Visited']]
+  const QUICK: [QuickSelect, string][] = [['all', 'All shown'], ['visited', '✓ Visited'], ['unvisited', 'Not visited']]
 
   return (
     <Card className="space-y-3.5">
       <div className="flex flex-col justify-between gap-2.5 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-base font-extrabold text-zinc-900 sm:text-lg">Saved Destinations ({spots.length})</h2>
-          <p className="text-xs text-zinc-500">Grouped by Prefecture &gt; City. Tap ★ to favorite or Visit to exclude from spins.</p>
+          <p className="text-xs text-zinc-500">
+            {selecting ? 'Tap spots to select them, or use the quick picks below.' : 'Grouped by Prefecture > City. Tap ★ to favorite or Visit to exclude from spins.'}
+          </p>
         </div>
-        <input type="search" aria-label="Search saved spots" placeholder="Search saved spots..." value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} sm:w-56`} />
+        <div className="flex items-center gap-1.5">
+          <input type="search" aria-label="Search saved spots" placeholder="Search saved spots..." value={q} onChange={(e) => setQ(e.target.value)} className={`${inputCls} sm:w-56`} />
+          {spots.length > 0 && (
+            <button
+              type="button"
+              aria-pressed={selecting}
+              onClick={() => (selecting ? exitSelect() : setSelecting(true))}
+              className={`shrink-0 rounded-xl px-3 py-2.5 text-xs font-bold transition ${selecting ? 'bg-zinc-900 text-white' : 'bg-stone-100 text-zinc-800 hover:bg-stone-200'}`}
+            >
+              {selecting ? 'Done' : 'Select'}
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-1.5">
@@ -314,6 +347,31 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
         ))}
       </div>
 
+      {selecting && (
+        <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-rose-100 bg-rose-50/60 px-2.5 py-2">
+          <span className="mr-1 text-[11px] font-bold text-rose-700">Quick pick:</span>
+          {QUICK.map(([kind, label]) => {
+            const ids = quickSelect(shown, kind)
+            return (
+              <button
+                key={kind}
+                type="button"
+                disabled={ids.length === 0}
+                onClick={() => setSel(new Set(ids))}
+                className="rounded-xl border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+              >
+                {label} ({ids.length})
+              </button>
+            )
+          })}
+          {selected.size > 0 && (
+            <button type="button" onClick={() => setSel(new Set())} className="px-1.5 py-1 text-[11px] font-bold text-zinc-500 underline">
+              Clear
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="space-y-3">
         {tree.length === 0 ? (
           <div className="space-y-1 rounded-2xl border border-dashed border-stone-200 bg-stone-50 p-8 text-center">
@@ -324,20 +382,31 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
           </div>
         ) : (
           tree.map(({ pref, cities }) => {
-            const total = cities.reduce((n, [, xs]) => n + xs.length, 0)
+            const prefSpots = cities.flatMap(([, xs]) => xs)
+            const prefIds = prefSpots.map((s) => s.id)
             const prefOpen = !collapsed[pref]
             return (
               <div key={pref} className="overflow-hidden rounded-3xl border border-stone-200 bg-white">
-                <button type="button" aria-expanded={prefOpen} onClick={() => toggle(pref)} className="flex w-full items-center justify-between bg-stone-50 px-4 py-3 text-left transition hover:bg-stone-100/80">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs text-zinc-500">{prefOpen ? '▼' : '▶'}</span>
-                    <span className="text-sm font-black text-zinc-900">{pref}</span>
-                    <span className="text-xs font-semibold text-zinc-400">{getPrefecture(pref).jp}</span>
-                  </div>
-                  <span className="rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-zinc-700">
-                    {total} spot{total === 1 ? '' : 's'}
-                  </span>
-                </button>
+                <div className="flex items-center bg-stone-50">
+                  {selecting && (
+                    <TriCheckbox
+                      state={groupState(selected, prefIds)}
+                      label={`Select all ${prefIds.length} in ${pref}`}
+                      onChange={(on) => setSel((sel) => setSelected(sel, prefIds, on))}
+                      className="ml-4"
+                    />
+                  )}
+                  <button type="button" aria-expanded={prefOpen} onClick={() => toggle(pref)} className="flex flex-1 items-center justify-between px-4 py-3 text-left transition hover:bg-stone-100/80">
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-zinc-500">{prefOpen ? '▼' : '▶'}</span>
+                      <span className="text-sm font-black text-zinc-900">{pref}</span>
+                      <span className="text-xs font-semibold text-zinc-400">{getPrefecture(pref).jp}</span>
+                    </div>
+                    <span className="rounded-full border border-stone-200 bg-white px-2.5 py-0.5 text-[11px] font-extrabold text-zinc-700">
+                      {prefSpots.length} spot{prefSpots.length === 1 ? '' : 's'}
+                    </span>
+                  </button>
+                </div>
                 {prefOpen && (
                   <div className="space-y-2.5 p-3">
                     {cities.map(([city, citySpots]) => {
@@ -356,7 +425,17 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
                           {cityOpen && (
                             <div className="space-y-2">
                               {citySpots.map((s) => (
-                                <SpotRow key={s.id} spot={s} origin={origin} onToggle={onToggle} onOpenDetails={onOpenDetails} onDelete={() => mutations.remove.mutate(s.id, { onError: (e) => toast(errMsg(e), 'error') })} />
+                                <SpotRow
+                                  key={s.id}
+                                  spot={s}
+                                  origin={origin}
+                                  onToggle={onToggle}
+                                  onOpenDetails={onOpenDetails}
+                                  onDelete={() => mutations.remove.mutate(s.id, { onError: (e) => toast(errMsg(e), 'error') })}
+                                  selectMode={selecting}
+                                  selected={selected.has(s.id)}
+                                  onSelect={(on) => setSel((sel) => setSelected(sel, [s.id], on))}
+                                />
                               ))}
                             </div>
                           )}
@@ -371,34 +450,102 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails }: Props)
         )}
       </div>
 
+      {selecting && (
+        <div className="sticky bottom-3 z-20 flex items-center justify-between gap-2 rounded-2xl border border-stone-200 bg-white/95 p-2.5 shadow-lg backdrop-blur">
+          <p className="min-w-0 text-xs leading-tight">
+            <span className="block font-extrabold text-zinc-900">{targets.length} selected</span>
+            {favCount > 0 && (
+              <span className="block text-[11px] font-bold text-amber-600">
+                incl. {favCount} ★ favorite{favCount === 1 ? '' : 's'}
+              </span>
+            )}
+          </p>
+          <div className="flex shrink-0 gap-1.5">
+            <button type="button" onClick={exitSelect} className="rounded-xl px-3 py-2 text-xs font-bold text-zinc-500 hover:text-zinc-800">
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={targets.length === 0}
+              onClick={deleteSelected}
+              className="rounded-xl bg-rose-600 px-3.5 py-2 text-xs font-extrabold text-white hover:bg-rose-700 disabled:opacity-40"
+            >
+              {targets.length === 0 ? 'Delete' : `Delete ${targets.length} spot${targets.length === 1 ? '' : 's'}`}
+            </button>
+          </div>
+        </div>
+      )}
     </Card>
   )
 }
 
-function SpotRow({ spot, origin, onToggle, onOpenDetails, onDelete }: {
+/** Checkbox with a real "some selected" (indeterminate) state, which HTML can only set from JS. */
+function TriCheckbox({ state, label, onChange, className = '' }: {
+  state: 'none' | 'some' | 'all'
+  label: string
+  onChange: (on: boolean) => void
+  className?: string
+}) {
+  const ref = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = state === 'some'
+  }, [state])
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      aria-label={label}
+      checked={state === 'all'}
+      onChange={() => onChange(state !== 'all')}
+      className={`h-4 w-4 shrink-0 cursor-pointer accent-rose-600 ${className}`}
+    />
+  )
+}
+
+function SpotRow({ spot, origin, onToggle, onOpenDetails, onDelete, selectMode, selected, onSelect }: {
   spot: Spot
   origin: LatLng
   onToggle: Props['onToggle']
   onOpenDetails: (id: string) => void
   onDelete: () => void
+  selectMode: boolean
+  selected: boolean
+  onSelect: (on: boolean) => void
 }) {
   const [confirming, setConfirming] = useState(false)
+
+  const info = (
+    <div className="min-w-0 space-y-0.5">
+      <div className="flex flex-wrap items-center gap-1.5">
+        <span className={`text-xs font-extrabold text-zinc-900 sm:text-sm ${spot.visited ? 'line-through' : ''}`}>{spot.name}</span>
+        {spot.favorite && selectMode && <span className="text-xs text-amber-500" aria-label="Favorite">★</span>}
+        {spot.rating != null && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">★ {spot.rating}</span>}
+        {spot.note && (
+          <span title={spot.note} aria-label="Has a personal note" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">
+            📝 Note
+          </span>
+        )}
+      </div>
+      <p className="text-[11px] font-medium text-zinc-500">
+        {spot.vibe} · ~{estimateTravelMinutes(origin, spot)} min
+      </p>
+    </div>
+  )
+
+  if (selectMode) {
+    return (
+      <label
+        className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3 transition ${selected ? 'border-rose-300 bg-rose-50/70' : 'border-stone-200/90 bg-white hover:bg-stone-50'} ${spot.visited ? 'opacity-80' : ''}`}
+      >
+        <input type="checkbox" checked={selected} onChange={(e) => onSelect(e.target.checked)} className="h-4 w-4 shrink-0 accent-rose-600" />
+        {info}
+      </label>
+    )
+  }
+
   return (
     <div className={`flex flex-col justify-between gap-2.5 rounded-2xl border border-stone-200/90 bg-white p-3 sm:flex-row sm:items-center ${spot.visited ? 'opacity-70' : ''}`}>
-      <div className="min-w-0 space-y-0.5">
-        <div className="flex flex-wrap items-center gap-1.5">
-          <span className={`text-xs font-extrabold text-zinc-900 sm:text-sm ${spot.visited ? 'line-through' : ''}`}>{spot.name}</span>
-          {spot.rating != null && <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-extrabold text-emerald-700">★ {spot.rating}</span>}
-          {spot.note && (
-            <span title={spot.note} aria-label="Has a personal note" className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-extrabold text-amber-700">
-              📝 Note
-            </span>
-          )}
-        </div>
-        <p className="text-[11px] font-medium text-zinc-500">
-          {spot.vibe} · ~{estimateTravelMinutes(origin, spot)} min
-        </p>
-      </div>
+      {info}
       <div className="flex shrink-0 items-center gap-1.5">
         <button
           type="button"

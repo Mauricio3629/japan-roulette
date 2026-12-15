@@ -66,6 +66,9 @@ export function createApiClient(opts: ApiClientOptions) {
     updateSpot: (id: string, changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'note'>>) =>
       request<Spot>('PATCH', `/api/spots/${encodeURIComponent(id)}`, changes),
     deleteSpot: (id: string) => request<void>('DELETE', `/api/spots/${encodeURIComponent(id)}`),
+    /** Max 200 IDs per call (see BULK_DELETE_MAX); IDs that aren't yours come back in notFound. */
+    bulkDeleteSpots: (ids: string[]) =>
+      request<{ deleted: number; notFound: string[] }>('POST', '/api/spots/bulk-delete', { ids }),
     migrateLegacy: () =>
       request<{ found: boolean; imported: number; skipped: number }>('POST', '/api/spots/migrate-legacy'),
     getSettings: () => request<UserSettings>('GET', '/api/me/settings'),
