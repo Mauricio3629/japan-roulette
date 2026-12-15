@@ -370,3 +370,52 @@ def test_bulk_delete_validates_input(client):
 def test_bulk_delete_requires_auth(client):
     r = client.post("/api/spots/bulk-delete", json={"ids": ["x"]})
     assert r.status_code == 401
+
+
+def test_new_spots_are_not_excluded(client):
+    spot = _manual_spot(client, "alice")
+    assert spot["excluded"] is False
+
+
+def test_can_exclude_and_include_again(client):
+    spot = _manual_spot(client, "alice")
+    url = f"/api/spots/{spot['id']}"
+
+    r = client.patch(url, json={"excluded": True}, headers=auth("alice"))
+    assert r.status_code == 200, r.text
+    assert client.get("/api/spots", headers=auth("alice")).json()[0]["excluded"] is True
+
+    r = client.patch(url, json={"excluded": False}, headers=auth("alice"))
+    assert r.status_code == 200, r.text
+    assert client.get("/api/spots", headers=auth("alice")).json()[0]["excluded"] is False
+
+
+def test_guests_can_mark_not_for_me(client):
+    spot = _manual_spot(client, "guest1", anon=True)
+    r = client.patch(
+        f"/api/spots/{spot['id']}",
+        json={"excluded": True},
+        headers=auth("guest1", anon=True),
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["excluded"] is True
+
+
+def test_toggling_favorite_keeps_excluded(client):
+    spot = _manual_spot(client, "alice")
+    url = f"/api/spots/{spot['id']}"
+
+    # Arrange: the spot is "Not for me" and visited
+    r = client.patch(url, json={"excluded": True, "visited": True}, headers=auth("alice"))
+    assert r.status_code == 200, r.text
+    assert r.json()["excluded"] is True
+    assert r.json()["visited"] is True
+
+    # Act: change ONLY favorite
+    r = client.patch(url, json={"favorite": True}, headers=auth("alice"))
+
+    # Assert: what I asked for changed, and nothing else did
+    assert r.status_code == 200, r.text
+    assert r.json()["favorite"] is True
+    assert r.json()["excluded"] is True
+    assert r.json()["visited"] is True

@@ -82,6 +82,7 @@ class ManualSpotCreate(SpotBase):
 class SpotUpdate(ApiModel):
     favorite: bool | None = None
     visited: bool | None = None
+    excluded: bool | None = None
     # Personal note (registered users only). "" clears it. Google's description is never editable.
     note: NoteText | None = None
 
@@ -111,6 +112,7 @@ class Spot(SpotBase):
     note: NoteText = ""
     favorite: bool = False
     visited: bool = False
+    excluded: bool = False
     source: Literal["places", "manual", "import"] = "manual"
     created_at: datetime | None = None
     updated_at: datetime | None = None
