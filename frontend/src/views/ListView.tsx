@@ -412,16 +412,27 @@ function SavedList({ spots, origin, mutations, onToggle, onOpenDetails, onBulkDe
                     {cities.map(([city, citySpots]) => {
                       const key = `${pref}::${city}`
                       const cityOpen = !collapsed[key]
+                      const cityIds = citySpots.map((s) => s.id)
                       return (
                         <div key={key} className="space-y-2 rounded-2xl border border-stone-200/70 bg-stone-50/90 p-2.5">
-                          <button type="button" aria-expanded={cityOpen} onClick={() => toggle(key)} className="flex w-full items-center justify-between px-1 py-0.5 text-left">
-                            <span className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-800">
-                              <span className="text-[10px] text-zinc-400">{cityOpen ? '▼' : '▶'}</span>📍 {city}
-                            </span>
-                            <span className="text-[11px] font-bold text-zinc-500">
-                              {citySpots.length} spot{citySpots.length === 1 ? '' : 's'}
-                            </span>
-                          </button>
+                          <div className="flex items-center gap-2">
+                            {selecting && (
+                              <TriCheckbox
+                                state={groupState(selected, cityIds)}
+                                label={`Select all ${cityIds.length} in ${city}`}
+                                onChange={(on) => setSel((sel) => setSelected(sel, cityIds, on))}
+                                className="ml-1"
+                              />
+                            )}
+                            <button type="button" aria-expanded={cityOpen} onClick={() => toggle(key)} className="flex flex-1 items-center justify-between px-1 py-0.5 text-left">
+                              <span className="flex items-center gap-1.5 text-xs font-extrabold text-zinc-800">
+                                <span className="text-[10px] text-zinc-400">{cityOpen ? '▼' : '▶'}</span>📍 {city}
+                              </span>
+                              <span className="text-[11px] font-bold text-zinc-500">
+                                {citySpots.length} spot{citySpots.length === 1 ? '' : 's'}
+                              </span>
+                            </button>
+                          </div>
                           {cityOpen && (
                             <div className="space-y-2">
                               {citySpots.map((s) => (
