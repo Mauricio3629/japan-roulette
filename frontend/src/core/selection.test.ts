@@ -6,7 +6,7 @@ function spot(id: string, visited = false): Spot {
   return {
     id, placeId: '', name: id, city: 'Shibuya-ku', prefecture: 'Tokyo', vibe: 'Food & Ramen',
     description: '', note: '', lat: null, lng: null, rating: null, reviewCount: 0, photoNames: [],
-    favorite: false, visited, source: 'manual', createdAt: null, updatedAt: null,
+    favorite: false, visited, excluded: false, source: 'manual', createdAt: null, updatedAt: null,
   }
 }
 
@@ -17,6 +17,8 @@ describe('selection helpers', () => {
     expect(quickSelect(spots, 'all')).toEqual(['a', 'b', 'c'])
     expect(quickSelect(spots, 'visited')).toEqual(['a', 'c'])
     expect(quickSelect(spots, 'unvisited')).toEqual(['b'])
+    const withExcluded = [...spots, { ...spot('d'), excluded: true }]
+    expect(quickSelect(withExcluded, 'excluded')).toEqual(['d'])
   })
 
   it('adds and removes groups without mutating the original', () => {

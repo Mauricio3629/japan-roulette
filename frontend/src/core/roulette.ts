@@ -22,6 +22,7 @@ export const DEFAULT_FILTERS: RouletteFilters = {
 
 export function eligibleSpots(spots: Spot[], f: RouletteFilters, origin: LatLng): Spot[] {
   return spots.filter((s) => {
+    if (s.excluded) return false // "Not for me" is never spun, whatever the filters say
     if (f.excludeVisited && s.visited) return false
     if (f.favoritesOnly && !s.favorite) return false
     if (f.prefecture !== 'ALL' && s.prefecture !== f.prefecture) return false

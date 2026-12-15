@@ -36,10 +36,15 @@ export interface Spot {
   photoNames: string[]
   favorite: boolean
   visited: boolean
+  /** "Not for me": never comes up in the roulette (allergies, not interested...). */
+  excluded: boolean
   source: 'places' | 'manual' | 'import'
   createdAt: string | null
   updatedAt: string | null
 }
+
+/** Yes/no flags the user can flip on a spot. */
+export type SpotFlag = 'favorite' | 'visited' | 'excluded'
 
 export interface ManualSpotInput {
   name: string

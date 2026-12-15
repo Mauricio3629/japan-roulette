@@ -104,6 +104,7 @@ async def discover_spots(
             "note": "",
             "favorite": False,
             "visited": False,
+            "excluded": False,
             "source": "places",
         }
         if doc["lat"] is None or doc["lng"] is None:

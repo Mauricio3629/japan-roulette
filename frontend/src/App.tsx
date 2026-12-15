@@ -4,7 +4,7 @@ import { SpotDetailsModal } from './components/SpotDetailsModal'
 import { useToast } from './components/Toast'
 import { UndoBar } from './components/UndoBar'
 import { ApiError } from './core/api'
-import type { Spot } from './core/types'
+import type { Spot, SpotFlag } from './core/types'
 import { useAuth } from './hooks/useAuth'
 import {
   DEFAULT_SETTINGS,
@@ -74,10 +74,15 @@ export default function App() {
   )
 
   const onToggle = useCallback(
-    (spot: Spot, field: 'favorite' | 'visited') =>
+    (spot: Spot, field: SpotFlag) =>
       mutations.update.mutate(
         { id: spot.id, changes: { [field]: !spot[field] } },
-        { onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not save that change.', 'error') },
+        {
+          onSuccess: () => {
+            if (field === 'excluded' && !spot.excluded) toast(`🚫 ${spot.name} won't come up in the roulette anymore.`, 'success')
+          },
+          onError: (e) => toast(e instanceof ApiError ? e.message : 'Could not save that change.', 'error'),
+        },
       ),
     [mutations.update, toast],
   )

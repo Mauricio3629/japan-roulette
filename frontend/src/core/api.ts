@@ -1,4 +1,4 @@
-import type { DiscoverInput, DiscoverResult, ManualSpotInput, Spot, UserSettings } from './types'
+import type { DiscoverInput, DiscoverResult, ManualSpotInput, Spot, SpotFlag, UserSettings } from './types'
 
 export class ApiError extends Error {
   constructor(
@@ -63,7 +63,7 @@ export function createApiClient(opts: ApiClientOptions) {
     listSpots: () => request<Spot[]>('GET', '/api/spots'),
     createSpot: (input: ManualSpotInput) => request<Spot>('POST', '/api/spots', input),
     discover: (input: DiscoverInput) => request<DiscoverResult>('POST', '/api/spots/discover', input),
-    updateSpot: (id: string, changes: Partial<Pick<Spot, 'favorite' | 'visited' | 'note'>>) =>
+    updateSpot: (id: string, changes: Partial<Pick<Spot, SpotFlag | 'note'>>) =>
       request<Spot>('PATCH', `/api/spots/${encodeURIComponent(id)}`, changes),
     deleteSpot: (id: string) => request<void>('DELETE', `/api/spots/${encodeURIComponent(id)}`),
     /** Max 200 IDs per call (see BULK_DELETE_MAX); IDs that aren't yours come back in notFound. */

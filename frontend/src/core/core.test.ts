@@ -11,7 +11,7 @@ function spot(id: string, extra: Partial<Spot> = {}): Spot {
   return {
     id, placeId: '', name: `Spot ${id}`, city: 'Shibuya-ku', prefecture: 'Tokyo', vibe: 'Food & Ramen',
     description: '', note: '', lat: 35.658, lng: 139.7016, rating: 4.6, reviewCount: 10, photoNames: [],
-    favorite: false, visited: false, source: 'places', createdAt: null, updatedAt: null, ...extra,
+    favorite: false, visited: false, excluded: false, source: 'places', createdAt: null, updatedAt: null, ...extra,
   }
 }
 
@@ -91,6 +91,13 @@ describe('roulette', () => {
     expect(eligibleSpots(spots, { ...DEFAULT_FILTERS, favoritesOnly: true }, TOKYO_STATION).map((s) => s.id)).toEqual(['2'])
     expect(eligibleSpots(spots, { ...DEFAULT_FILTERS, vibe: 'Cafes & Sweets' }, TOKYO_STATION)).toHaveLength(1)
     expect(eligibleSpots(spots, { ...DEFAULT_FILTERS, maxMinutes: 30 }, { lat: 34.7, lng: 135.5 })).toHaveLength(0)
+  })
+
+  it('never spins "Not for me" spots, whatever the filters say', () => {
+    const spots = [spot('ok'), spot('no', { excluded: true, favorite: true })]
+    const loose = { ...DEFAULT_FILTERS, excludeVisited: false }
+    expect(eligibleSpots(spots, loose, TOKYO_STATION).map((s) => s.id)).toEqual(['ok'])
+    expect(eligibleSpots(spots, { ...loose, favoritesOnly: true }, TOKYO_STATION)).toEqual([])
   })
 
   it('never repeats until the whole pool has been seen', () => {
