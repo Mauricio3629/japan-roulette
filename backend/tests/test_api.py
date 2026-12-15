@@ -316,3 +316,57 @@ def test_note_limits_and_isolation(client):
     # Google's description is not user-editable any more
     r = client.patch(f"/api/spots/{spot['id']}", json={"description": "hacked"}, headers=auth("alice"))
     assert r.status_code == 422
+
+
+def test_bulk_delete_removes_several_and_reports_missing(client):
+    a = _manual_spot(client, "alice")
+    b = _manual_spot(client, "alice")
+    keep = _manual_spot(client, "alice")
+
+    r = client.post(
+        "/api/spots/bulk-delete",
+        json={"ids": [a["id"], b["id"], "ghost"]},
+        headers=auth("alice"),
+    )
+    assert r.status_code == 200, r.text
+    assert r.json() == {"deleted": 2, "notFound": ["ghost"]}
+
+    remaining = [s["id"] for s in client.get("/api/spots", headers=auth("alice")).json()]
+    assert remaining == [keep["id"]]
+
+
+def test_bulk_delete_cannot_touch_other_users_spots(client):
+    a = _manual_spot(client, "alice")
+    b = _manual_spot(client, "bob")
+
+    r = client.post(
+        "/api/spots/bulk-delete",
+        json={"ids": [a["id"], b["id"]]},
+        headers=auth("alice"),
+    )
+    assert r.status_code == 200
+    assert r.json() == {"deleted": 1, "notFound": [b["id"]]}
+
+
+def test_bulk_delete_counts_duplicates_once(client):
+    a = _manual_spot(client, "alice")
+
+    r = client.post(
+        "/api/spots/bulk-delete",
+        json={"ids": [a["id"], a["id"], a["id"]]},
+        headers=auth("alice"),
+    )
+    assert r.status_code == 200
+    assert r.json() == {"deleted": 1, "notFound": []}
+
+
+def test_bulk_delete_validates_input(client):
+    r = client.post("/api/spots/bulk-delete", json={"ids": []}, headers=auth("alice"))
+    assert r.status_code == 422
+    r = client.post("/api/spots/bulk-delete", json={"ids": ["x"] * 201}, headers=auth("alice"))
+    assert r.status_code == 422
+
+
+def test_bulk_delete_requires_auth(client):
+    r = client.post("/api/spots/bulk-delete", json={"ids": ["x"]})
+    assert r.status_code == 401

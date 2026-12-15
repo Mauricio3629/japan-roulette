@@ -8,6 +8,8 @@ from app.deps import Places, Repo
 from app.domain.japan import prefecture_center, random_subareas
 from app.repositories.spots import dedup_keys
 from app.schemas import (
+    BulkDeleteRequest,
+    BulkDeleteResponse,
     DiscoverRequest,
     DiscoverResponse,
     ManualSpotCreate,
@@ -139,6 +141,15 @@ async def delete_spot(spot_id: str, user: WriteUser, repo: Repo) -> Response:
     if not await repo.delete_spot(user.uid, spot_id):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Spot not found")
     return Response(status_code=status.HTTP_204_NO_CONTENT)
+
+
+@router.post("/bulk-delete", response_model=BulkDeleteResponse)
+async def bulk_delete_spots(body: BulkDeleteRequest, user: WriteUser, repo: Repo) -> BulkDeleteResponse:
+    deleted = await repo.delete_spots(user.uid, body.ids)
+    deleted_set = set(deleted)
+    not_found = [spot_id for spot_id in body.ids if spot_id not in deleted_set]
+    log.info("Bulk delete: requested=%d deleted=%d not_found=%d", len(body.ids), len(deleted), len(not_found))
+    return BulkDeleteResponse(deleted=len(deleted), not_found=not_found)
 
 
 async def _copy_legacy_spots(

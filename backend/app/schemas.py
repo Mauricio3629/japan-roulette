@@ -5,7 +5,15 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+    model_validator,
+)
 from pydantic.alias_generators import to_camel
 
 from app.domain.japan import detect_prefecture, prefecture_names
@@ -16,6 +24,7 @@ ShortText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1
 LongText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=600)]
 NoteText = Annotated[str, StringConstraints(strip_whitespace=True, max_length=1000)]
 PhotoName = Annotated[str, StringConstraints(pattern=PHOTO_NAME_RE.pattern)]
+SpotId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
 
 
 class Vibe(StrEnum):
@@ -75,6 +84,20 @@ class SpotUpdate(ApiModel):
     visited: bool | None = None
     # Personal note (registered users only). "" clears it. Google's description is never editable.
     note: NoteText | None = None
+
+
+class BulkDeleteRequest(ApiModel):
+    ids: list[SpotId] = Field(min_length=1, max_length=200)
+
+    @field_validator("ids")
+    @classmethod
+    def _dedupe(cls, ids: list[str]) -> list[str]:
+        return list(dict.fromkeys(ids))  # dedupe while preserving order
+
+
+class BulkDeleteResponse(ApiModel):
+    deleted: int
+    not_found: list[str] = Field(default_factory=list, max_length=200)
 
 
 class Spot(SpotBase):

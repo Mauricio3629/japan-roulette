@@ -27,6 +27,7 @@ class SpotRepository(Protocol):
     async def create_spots(self, uid: str, spots: list[dict[str, Any]]) -> list[dict[str, Any]]: ...
     async def update_spot(self, uid: str, spot_id: str, changes: dict[str, Any]) -> dict[str, Any] | None: ...
     async def delete_spot(self, uid: str, spot_id: str) -> bool: ...
+    async def delete_spots(self, uid: str, spot_ids: list[str]) -> list[str]: ...
     async def get_settings(self, uid: str) -> dict[str, Any]: ...
     async def put_settings(self, uid: str, data: dict[str, Any]) -> None: ...
     async def get_legacy_document(self, uid: str, app_id: str) -> dict[str, Any] | None: ...
@@ -76,6 +77,14 @@ class InMemorySpotRepository:
             return None
         doc.update(changes, updated_at=_now())
         return doc
+
+    async def delete_spots(self, uid: str, spot_ids: list[str]) -> list[str]:
+        bucket = self.spots.get(uid, {})
+        deleted: list[str] = []
+        for spot_id in spot_ids:
+            if bucket.pop(spot_id, None) is not None:
+                deleted.append(spot_id)
+        return deleted
 
     async def delete_spot(self, uid: str, spot_id: str) -> bool:
         return self.spots.get(uid, {}).pop(spot_id, None) is not None
@@ -127,6 +136,21 @@ class FirestoreSpotRepository:
                 out.append(doc)
             await batch.commit()
         return out
+
+    async def delete_spots(self, uid: str, spot_ids: list[str]) -> list[str]:
+        refs = {spot_id: self._spots(uid).document(spot_id) for spot_id in spot_ids}
+
+        existing: list[str] = []
+        async for snap in self._db.get_all(list(refs.values())):
+            if snap.exists:
+                existing.append(snap.id)
+        if not existing:
+            return []
+        batch = self._db.batch()
+        for spot_id in existing:
+            batch.delete(refs[spot_id])
+        await batch.commit()
+        return existing
 
     async def update_spot(self, uid: str, spot_id: str, changes: dict[str, Any]) -> dict[str, Any] | None:
         ref = self._spots(uid).document(spot_id)
